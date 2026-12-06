@@ -3,7 +3,7 @@ import { db as knexDb } from './db/knex.js';
 import { authenticate } from './middlewares/authenticate.js';
 import { AuthController } from './modules/auth/auth.controller.js';
 import { AuthService } from './modules/auth/auth.service.js';
-import { BcryptPasswordService } from './modules/auth/password.service.js';
+import { ScryptPasswordService } from './modules/auth/password.service.js';
 import { JwtTokenService } from './modules/auth/token.service.js';
 import { KnexUserRepository } from './modules/users/user.repository.js';
 
@@ -15,7 +15,7 @@ export function createContainer() {
   // Infrastructure
   const db = knexDb;
   const tokenService = new JwtTokenService(env.JWT_SECRET, env.JWT_EXPIRES_IN);
-  const passwordService = new BcryptPasswordService();
+  const passwordService = new ScryptPasswordService();
 
   // Repositories
   const userRepository = new KnexUserRepository(db);

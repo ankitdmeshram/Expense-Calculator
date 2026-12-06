@@ -5,7 +5,7 @@ export interface UserRow {
   id: string;
   name: string;
   email: string;
-  password_hash: string;
+  password_hash: string; // scrypt$N$r$p$salt$hash
   created_at: Date;
   updated_at: Date;
 }

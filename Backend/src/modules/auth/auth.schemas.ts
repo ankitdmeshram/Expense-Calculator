@@ -21,17 +21,17 @@ export const registerSchema = z
     password: z
       .string()
       .min(8, 'Password must be at least 8 characters')
-      .max(72, 'Password is too long') // bcrypt only uses the first 72 bytes
+      .max(128, 'Password is too long')
       .regex(/[A-Za-z]/, 'Password must contain a letter')
       .regex(/\d/, 'Password must contain a number')
-      .meta({ description: '8–72 characters, at least one letter and one number', example: 'secret123' }),
+      .meta({ description: '8–128 characters, at least one letter and one number', example: 'secret123' }),
   })
   .meta({ id: 'RegisterRequest' });
 
 export const loginSchema = z
   .object({
     email,
-    password: z.string().min(1, 'Password is required').max(72).meta({ example: 'secret123' }),
+    password: z.string().min(1, 'Password is required').max(128).meta({ example: 'secret123' }),
   })
   .meta({ id: 'LoginRequest' });
 
