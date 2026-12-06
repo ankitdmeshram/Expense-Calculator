@@ -97,3 +97,19 @@ src/
 | POST   | `/api/auth/logout`   | Bearer | —                           | 204               |
 
 Login/register are rate-limited to 20 requests per 15 minutes per IP.
+
+## Deploying on Plesk / cPanel (Node.js / Passenger)
+
+Passenger loads one CommonJS file and doesn't pass `--env-file`, so **`app.cjs`** (keep it!) loads
+`.env` and then imports the compiled server from `dist/`.
+
+1. Locally: **`npm run package`**: clean build + `deploy.zip` with only `app.cjs`, `package.json`,
+   `package-lock.json`, `dist/`. Never upload an old `dist/`: it may not match the code.
+2. Migrations: run `npm run db:migrate` locally (the DB is remote).
+3. Upload `deploy.zip` to the application root (Plesk: `httpdocs/Backend`) and extract it there.
+4. Plesk → domain → **Node.js**: Node 22, Application root = that folder, Document root = a
+   subfolder of it (e.g. `…/Backend/public`), mode Production, **startup file `app.cjs`**.
+   Add env vars (`NODE_ENV=production`, `DB_*`, `JWT_SECRET`, `CORS_ORIGIN`, …) there or upload a `.env`.
+5. **NPM install**, then **Restart App**. Check `https://<domain>/api/health`.
+
+Errors: Plesk → domain → **Logs**, or run `/opt/plesk/node/22/bin/node app.cjs` in the app folder over SSH.

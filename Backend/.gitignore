@@ -2,3 +2,7 @@ node_modules
 dist
 # Keep environment variables out of version control
 .env
+
+# Deployment bundles
+*.zip
+.DS_Store
