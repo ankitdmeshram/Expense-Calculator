@@ -5,4 +5,6 @@
  */
 export { ExpensesView } from './components/ExpensesView';
 export { ExpenseFormDialog } from './components/ExpenseFormDialog';
+export { useExpenses } from './hooks/useExpenses';
+export { expenseService } from './services/expenseService';
 export type { Expense, ExpenseInput, ListExpensesParams } from './types/expense.types';

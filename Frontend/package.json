@@ -16,6 +16,7 @@
     "@hookform/resolvers": "^7.0.12",
     "@mui/icons-material": "^9.6.0",
     "@mui/material": "^9.6.0",
+    "echarts": "^6.1.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-hook-form": "^7.93.0",

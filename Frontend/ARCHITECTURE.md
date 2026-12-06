@@ -26,6 +26,7 @@ src/
 │   │   └── index.ts      # PUBLIC API — the only file others may import
 │   ├── auth/             # login/register, session, route guards (+ schemas/, context/)
 │   ├── admin/            # admin-only user management (UsersManager, adminService)
+│   ├── dashboard/        # DashboardView: stat cards + ECharts charts (over time, by category, by weekday), analyticsService (HTTP + mock)
 │   ├── categories/       # CategoriesView, CategoryFormDialog, CategoryChip/Avatar/Icon, categoryService (HTTP + mock)
 │   ├── expenses/         # ExpensesView, ExpenseFormDialog (add/edit), DeleteExpenseDialog, expenseService (HTTP + mock)
 │   └── dashboard/        # same shape
@@ -33,7 +34,7 @@ src/
 │   ├── http/             # httpClient: fetch wrapper, adds Bearer token, HttpError
 │   └── storage/          # tokenStorage (localStorage)
 └── shared/               # Reusable, domain-agnostic building blocks
-    ├── components/       # PageHeader, …
+    ├── components/       # PageHeader, EChart (the only ECharts wrapper), …
     ├── hooks/
     ├── utils/            # formatCurrency, …
     ├── constants/
@@ -54,6 +55,10 @@ src/
    (`'primary.main'`, `spacing`) — no hard-coded colors in components.
 6. **Absolute imports** with `@/` (configured in `vite.config.ts` + `tsconfig.app.json`).
 7. **Route strings** live in `app/router/paths.ts`; pages are lazy-loaded in `router.tsx`.
+8. **Charts** use Apache ECharts only through `shared/components/EChart`. Register new chart
+   types/components in `EChart/echarts.ts` (tree-shaken: unregistered pieces aren't bundled).
+   Build `option` with `useMemo`, take colours from `useChartTheme()` (canvas can't read CSS vars),
+   and escape user text in HTML tooltips.
 
 ## Adding things
 

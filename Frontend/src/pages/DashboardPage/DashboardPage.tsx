@@ -1,5 +1,6 @@
-import { PageHeader } from '@/shared/components/PageHeader';
+import { paths } from '@/app/router/paths';
+import { DashboardView } from '@/features/dashboard';
 
 export default function DashboardPage() {
-  return <PageHeader title="Dashboard" subtitle="Overview of your spending" />;
+  return <DashboardView expensesPath={paths.expenses} />;
 }

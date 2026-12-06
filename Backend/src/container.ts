@@ -3,6 +3,9 @@ import { db as knexDb } from './db/knex.js';
 import { authenticate } from './middlewares/authenticate.js';
 import { requireRole } from './middlewares/requireRole.js';
 import { AdminController } from './modules/admin/admin.controller.js';
+import { AnalyticsController } from './modules/analytics/analytics.controller.js';
+import { KnexAnalyticsRepository } from './modules/analytics/analytics.repository.js';
+import { AnalyticsService } from './modules/analytics/analytics.service.js';
 import { AuthController } from './modules/auth/auth.controller.js';
 import { CategoryController } from './modules/categories/category.controller.js';
 import { KnexCategoryRepository } from './modules/categories/category.repository.js';
@@ -30,12 +33,14 @@ export function createContainer() {
   const userRepository = new KnexUserRepository(db);
   const expenseRepository = new KnexExpenseRepository(db);
   const categoryRepository = new KnexCategoryRepository(db);
+  const analyticsRepository = new KnexAnalyticsRepository(db);
 
   // Services
   const authService = new AuthService(userRepository, passwordService, tokenService);
   const userService = new UserService(userRepository);
   const expenseService = new ExpenseService(expenseRepository, categoryRepository);
   const categoryService = new CategoryService(categoryRepository);
+  const analyticsService = new AnalyticsService(analyticsRepository);
 
   // HTTP
   const requireAuth = authenticate(tokenService);
@@ -44,8 +49,9 @@ export function createContainer() {
   const adminController = new AdminController(userService);
   const expenseController = new ExpenseController(expenseService);
   const categoryController = new CategoryController(categoryService);
+  const analyticsController = new AnalyticsController(analyticsService);
 
-  return { db, requireAuth, requireAdmin, authController, adminController, expenseController, categoryController };
+  return { db, requireAuth, requireAdmin, authController, adminController, expenseController, categoryController, analyticsController };
 }
 
 export type Container = ReturnType<typeof createContainer>;

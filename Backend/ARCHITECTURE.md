@@ -104,6 +104,7 @@ src/
 | POST   | `/api/categories`     | Bearer | `{ name, icon, color }` | 201 `category`, 409 if the name is taken |
 | PUT    | `/api/categories/:id` | Bearer | `{ name, icon, color }` | `category`, 403 for built-ins |
 | DELETE | `/api/categories/:id` | Bearer | — | 204; its expenses move to `other`; 403 for built-ins |
+| GET    | `/api/analytics/summary` | Bearer | query: `from, to` (YYYY-MM-DD, both included) | totals, previous period, `byCategory`, `overTime` (per day ≤ 62 days, else per month, zero-filled), `byWeekday` |
 | GET    | `/api/admin/users`            | Admin | query: `page, pageSize, search, role` | `{ items, total, page, pageSize }` |
 | GET    | `/api/admin/users/:id`        | Admin | —                 | `user`            |
 | PATCH  | `/api/admin/users/:id/role`   | Admin | `{ role }`        | `user`            |
