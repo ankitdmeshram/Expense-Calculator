@@ -1,0 +1,14 @@
+import { Router } from 'express';
+import type { Container } from '../container.js';
+import { createAuthRouter } from '../modules/auth/auth.routes.js';
+import { createHealthRouter } from '../modules/health/health.routes.js';
+
+/** Mounts every module's router under /api. Add new modules here. */
+export function createApiRouter(c: Container): Router {
+  const api = Router();
+
+  api.use('/health', createHealthRouter(c.db));
+  api.use('/auth', createAuthRouter(c.authController, c.requireAuth));
+
+  return api;
+}

@@ -1,0 +1,80 @@
+# Frontend Architecture
+
+React 19 + TypeScript + Vite, UI built with **MUI v9**, routing with **React Router**,
+forms with **react-hook-form + zod**.
+
+## Folder structure
+
+```
+src/
+├── main.tsx              # Entry point: fonts + <App />
+├── app/                  # App shell — wiring only, no UI or business logic
+│   ├── App.tsx
+│   ├── providers/        # AppProviders: theme (+ future: data cache, auth, i18n)
+│   └── router/           # router.tsx (route table), paths.ts (route constants)
+├── config/               # env.ts — the only file that reads import.meta.env
+├── theme/                # MUI theme: palette, typography, component overrides
+├── layouts/              # MainLayout (app bar + sidebar), AuthLayout (centered card)
+├── pages/                # One folder per route. Thin: compose features, no logic
+├── features/             # Business domains — where most code lives
+│   ├── expenses/
+│   │   ├── components/   # UI specific to this feature
+│   │   ├── hooks/        # State + data hooks (useExpenses, …)
+│   │   ├── services/     # API/storage calls for this feature
+│   │   ├── types/        # Domain models (Expense, …)
+│   │   ├── utils/        # Pure helpers (calculations, grouping)
+│   │   └── index.ts      # PUBLIC API — the only file others may import
+│   ├── auth/             # login/register, session, route guards (+ schemas/, context/)
+│   └── dashboard/        # same shape
+├── services/
+│   ├── http/             # httpClient: fetch wrapper, adds Bearer token, HttpError
+│   └── storage/          # tokenStorage (localStorage)
+└── shared/               # Reusable, domain-agnostic building blocks
+    ├── components/       # PageHeader, …
+    ├── hooks/
+    ├── utils/            # formatCurrency, …
+    ├── constants/
+    └── types/            # ID, ISODateString, Paginated<T>
+```
+
+## Rules
+
+1. **Dependency direction** — imports only flow downward:
+   `app → layouts/pages → features → services/shared/theme/config`.
+   `shared` never imports from `features`; a feature never imports from `pages`.
+2. **Features are isolated.** Import a feature only via its `index.ts`
+   (`import { Expense } from '@/features/expenses'`), never its internals.
+   If two features need the same thing, move it to `shared/`.
+3. **Pages are thin.** A page arranges feature components; logic lives in feature hooks/services.
+4. **Components don't fetch.** Components → hooks → services → `httpClient`.
+5. **Styling** goes through the theme (`theme/`) and the `sx` prop. Use theme tokens
+   (`'primary.main'`, `spacing`) — no hard-coded colors in components.
+6. **Absolute imports** with `@/` (configured in `vite.config.ts` + `tsconfig.app.json`).
+7. **Route strings** live in `app/router/paths.ts`; pages are lazy-loaded in `router.tsx`.
+
+## Adding things
+
+- **New page:** create `pages/XPage/{XPage.tsx,index.ts}`, add a path in `paths.ts`,
+  a route in `router.tsx`, and (optionally) a nav item in `layouts/MainLayout/navigation.ts`.
+- **New feature:** copy the `features/<name>/` shape and export its public API from `index.ts`.
+
+## Auth
+
+- `features/auth/services/authService.types.ts` defines the `AuthService` interface.
+  `httpAuthService` calls the backend; `mockAuthService` keeps users in localStorage for development.
+  `VITE_USE_MOCK_API` (default `true`) picks which one is used.
+- `AuthProvider` holds `{ user, status }` and restores the session from the stored token on load.
+- Routes: `<GuestOnly>` wraps login/register, `<RequireAuth>` wraps everything private.
+  After login the user is returned to the page they originally tried to open.
+- Form rules live in `features/auth/schemas/auth.schemas.ts` (zod).
+
+**Backend endpoints the HTTP service expects**
+
+| Method | Path             | Body                        | Response            |
+| ------ | ---------------- | --------------------------- | ------------------- |
+| POST   | `/auth/register` | `{ name, email, password }` | `{ user, token }`   |
+| POST   | `/auth/login`    | `{ email, password }`       | `{ user, token }`   |
+| GET    | `/auth/me`       | — (Bearer token)            | `user`              |
+| POST   | `/auth/logout`   | — (Bearer token)            | 204                 |
+
+`user` is `{ id, name, email }`. Errors should return JSON `{ message }`; it is shown in the form.
