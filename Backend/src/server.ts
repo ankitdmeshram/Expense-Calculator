@@ -5,7 +5,7 @@ import { createContainer } from './container.js';
 
 async function main() {
   const container = createContainer();
-  await container.db.$connect();
+  await container.db.raw('SELECT 1'); // fail fast if the database is unreachable
 
   const app = createApp(container);
   const server = app.listen(env.PORT, () => {
@@ -16,7 +16,7 @@ async function main() {
   const shutdown = (signal: string) => {
     logger.info(`${signal} received, shutting down`);
     server.close(async () => {
-      await container.db.$disconnect();
+      await container.db.destroy();
       process.exit(0);
     });
     setTimeout(() => process.exit(1), 10_000).unref();

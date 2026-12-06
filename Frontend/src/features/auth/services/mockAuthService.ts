@@ -1,5 +1,6 @@
 import type { AuthService } from './authService.types';
 import type { User } from '../types/auth.types';
+import { HttpError } from '@/services/http/httpClient';
 import { tokenStorage } from '@/services/storage/tokenStorage';
 
 /**
@@ -60,7 +61,7 @@ export const mockAuthService: AuthService = {
     const user = token?.startsWith(TOKEN_PREFIX)
       ? readUsers().find((u) => u.id === token.slice(TOKEN_PREFIX.length))
       : undefined;
-    if (!user) throw new Error('Session expired');
+    if (!user) throw new HttpError(401, 'Session expired');
     return toPublicUser(user);
   },
 

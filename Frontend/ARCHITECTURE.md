@@ -62,7 +62,10 @@ src/
 
 - `features/auth/services/authService.types.ts` defines the `AuthService` interface.
   `httpAuthService` calls the backend; `mockAuthService` keeps users in localStorage for development.
-  `VITE_USE_MOCK_API` (default `true`) picks which one is used.
+  `VITE_USE_MOCK_API` picks which one is used:
+  - `.env.development` (`npm run dev`): real backend at `http://localhost:4000/api`
+  - `.env.production` (`npm run build`): mock, until the backend is deployed
+  - put personal overrides in `.env.local` / `.env.development.local` (git-ignored)
 - `AuthProvider` holds `{ user, status }` and restores the session from the stored token on load.
 - Routes: `<GuestOnly>` wraps login/register, `<RequireAuth>` wraps everything private.
   After login the user is returned to the page they originally tried to open.

@@ -10,7 +10,7 @@ export interface AuthResult {
   token: string;
 }
 
-/** Business rules for sign-up and sign-in. Knows nothing about HTTP or Prisma. */
+/** Business rules for sign-up and sign-in. Knows nothing about HTTP or the database library. */
 export class AuthService {
   /** Compared against when the email is unknown, so response time doesn't reveal which emails exist. */
   private dummyHash: Promise<string>;

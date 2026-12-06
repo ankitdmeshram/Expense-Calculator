@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { HttpError } from '@/services/http/httpClient';
 import { tokenStorage } from '@/services/storage/tokenStorage';
 import { authService } from '../services/authService';
 import type { AuthResponse, AuthStatus, User } from '../types/auth.types';
@@ -19,9 +20,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(u);
         setStatus('authenticated');
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (cancelled) return;
-        tokenStorage.clear();
+        // Only a rejected token ends the session. If the server is just unreachable,
+        // keep the token so the next reload can restore the session.
+        if (error instanceof HttpError && error.status === 401) tokenStorage.clear();
         setStatus('unauthenticated');
       });
     return () => {

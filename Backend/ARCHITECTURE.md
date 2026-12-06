@@ -1,40 +1,55 @@
 # Backend Architecture
 
-Node.js + **Express 5** + TypeScript (ESM), **PostgreSQL** via **Prisma 7**, validation with **zod**,
+Node.js + **Express 5** + TypeScript (ESM), **MySQL** (cloud) via **Knex** (query builder + migrations) and the `mysql2` driver, validation with **zod**,
 JWT auth, logging with **pino**.
 
 ## Run it
 
 ```bash
-cp .env.example .env          # then set DATABASE_URL and JWT_SECRET
-npm install                   # also generates the Prisma client
-npm run db:migrate            # create/update tables
+cp .env.example .env          # then set the DB_* values and JWT_SECRET
+npm install
+npm run db:migrate            # apply pending migrations
 npm run dev                   # http://localhost:4000/api (restarts on save)
 ```
 
-Other scripts: `build`, `start`, `typecheck`, `lint`, `db:studio` (browse data), `db:deploy` (production migrations).
+Other scripts: `build`, `start`, `typecheck`, `lint`, `db:status`, `db:rollback`, `db:make -- <name>`,
+`db:migrate:prod` (runs the compiled migrations after `npm run build`).
 
 ## Folder structure
 
 ```
-prisma/
-├── schema.prisma          # database models
-└── migrations/            # generated SQL migrations — commit these
 src/
 ├── server.ts              # entry: connect DB, listen, graceful shutdown
 ├── app.ts                 # builds the Express app (middleware order lives here)
 ├── container.ts           # composition root: creates & wires every class
 ├── config/                # env.ts (zod-validated env), logger.ts
-├── db/                    # prisma.ts — the single PrismaClient
+├── db/
+│   ├── knex.ts            # the single Knex instance (MySQL pool)
+│   ├── knexConfig.ts      # connection (TLS), pool, migrations settings
+│   ├── migrate.ts         # migration runner behind the db:* scripts
+│   └── migrations/        # timestamped migration files — commit these
 ├── routes/index.ts        # mounts each module's router under /api
+├── docs/                  # Swagger: registry, OpenAPI builder, /api/docs router
 ├── middlewares/           # validateBody, authenticate, rate limiters, error handler
 ├── modules/               # one folder per business domain
 │   ├── auth/              # routes → controller → service (+ schemas, token, password)
-│   ├── users/             # repository + types
+│   ├── users/             # repository, types, user.table.ts (row type for Knex)
 │   └── health/
 ├── shared/                # AppError, Express type augmentation, utils
-└── generated/prisma/      # Prisma client (generated, git-ignored)
 ```
+
+## Database
+
+- Connection: `DB_HOST`, `DB_PORT` (default 3306), `DB_USER`, `DB_PASSWORD`, `DB_NAME`.
+  Values are used as-is — no URL-encoding needed for special characters in the password.
+- `DB_SSL=true` (default) for cloud providers; `DB_SSL_CA=path/to/ca.pem` if the provider
+  gives you a CA file. `DB_POOL_SIZE` (default 5) — keep it under the plan's connection limit.
+- **Changing the schema:** `npm run db:make -- add_expenses`, write `up`/`down` in the new file,
+  then `npm run db:migrate`. Never edit a migration that has already run; add a new one.
+- **Typed tables:** each module declares its row type and registers it on Knex's `Tables`
+  interface (see `modules/users/user.table.ts`), so `db('users')` is type-checked.
+- Rows are snake_case; repositories map them to camelCase entities. Nothing outside a repository
+  sees a row.
 
 ## Layers (each only calls the one below)
 
@@ -42,8 +57,8 @@ src/
 | -------------- | ------------------------------------------------------ | --------------------------------- |
 | **routes**     | URL + method → middleware chain → controller           | contain logic                     |
 | **controller** | read `req`, call a service, write `res`                | contain business rules            |
-| **service**    | business rules; throws `AppError`                      | know about `req`/`res` or Prisma  |
-| **repository** | database access through Prisma                         | contain business rules            |
+| **service**    | business rules; throws `AppError`                      | know about `req`/`res` or Knex    |
+| **repository** | database access through Knex; row ↔ entity mapping     | contain business rules            |
 
 - Services depend on **interfaces** (`UserRepository`, `TokenService`, `PasswordService`) passed
   in through the constructor. Only `container.ts` creates the concrete classes, so implementations can
@@ -55,10 +70,21 @@ src/
 
 ## Adding a module (e.g. expenses)
 
-1. Add the model to `prisma/schema.prisma`, then run `npm run db:migrate -- --name add_expenses`.
-2. Create `modules/expenses/`: `expense.schemas.ts`, `expense.repository.ts` (interface + Prisma class),
+1. `npm run db:make -- create_expenses`, write the table, run `npm run db:migrate`.
+2. Create `modules/expenses/`: `expense.table.ts`, `expense.schemas.ts`, `expense.repository.ts` (interface + Knex class),
    `expense.service.ts`, `expense.controller.ts`, `expense.routes.ts`.
 3. Wire the classes in `container.ts` and mount the router in `routes/index.ts`.
+4. Document it: add `expense.docs.ts` (register paths with the same zod schemas) and import it in `docs/openapi.ts`.
+
+## API docs (Swagger)
+
+- UI: **http://localhost:4000/api/docs**: try requests in the browser. Click **Authorize** and paste
+  a `token` from login/register to call protected endpoints.
+- Raw spec: `/api/docs/openapi.json` (OpenAPI 3.1; import into Postman/Insomnia or generate clients).
+- Generated from the **same zod schemas** used for validation, so docs can't drift from behaviour.
+  Each module describes its endpoints in `<module>.docs.ts`; `.meta({ example, description })` on a
+  schema adds docs only.
+- `SWAGGER_ENABLED` turns it on/off; defaults to off when `NODE_ENV=production`.
 
 ## API
 

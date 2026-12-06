@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import type { Db } from '../../db/prisma.js';
+import type { Db } from '../../db/knex.js';
 
 export function createHealthRouter(db: Db): Router {
   const router = Router();
@@ -7,7 +7,7 @@ export function createHealthRouter(db: Db): Router {
   router.get('/', async (_req, res) => {
     let database: 'up' | 'down' = 'up';
     try {
-      await db.$queryRaw`SELECT 1`;
+      await db.raw('SELECT 1');
     } catch {
       database = 'down';
     }
