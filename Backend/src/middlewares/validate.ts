@@ -1,6 +1,6 @@
 import type { RequestHandler } from 'express';
-import { z } from 'zod';
-import { AppError } from '../shared/errors/AppError.js';
+import type { z } from 'zod';
+import { parseOrThrow } from '../shared/validation/parse.js';
 
 /**
  * Validates and replaces `req.body` with the parsed (typed, trimmed, defaulted) value.
@@ -9,10 +9,6 @@ import { AppError } from '../shared/errors/AppError.js';
 export const validateBody =
   (schema: z.ZodType): RequestHandler =>
   (req, _res, next) => {
-    const result = schema.safeParse(req.body);
-    if (!result.success) {
-      throw AppError.validation(z.flattenError(result.error).fieldErrors);
-    }
-    req.body = result.data;
+    req.body = parseOrThrow(schema, req.body);
     next();
   };

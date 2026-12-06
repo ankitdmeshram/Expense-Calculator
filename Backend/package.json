@@ -17,7 +17,8 @@
     "db:status": "tsx --env-file=.env src/db/migrate.ts status",
     "db:make": "tsx --env-file=.env src/db/migrate.ts make",
     "db:migrate:prod": "node --env-file-if-exists=.env dist/db/migrate.js latest",
-    "package": "npm run build && rm -f deploy.zip && zip -rq deploy.zip app.cjs package.json package-lock.json dist -x \"*.map\" \"*.DS_Store\" && echo \"Created deploy.zip\""
+    "package": "npm run build && rm -f deploy.zip && zip -rq deploy.zip app.cjs package.json package-lock.json dist -x \"*.map\" \"*.DS_Store\" && echo \"Created deploy.zip\"",
+    "admin:promote": "tsx --env-file=.env src/scripts/promote-admin.ts"
   },
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "^9.1.0",

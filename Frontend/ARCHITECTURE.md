@@ -14,7 +14,7 @@ src/
 │   └── router/           # router.tsx (route table), paths.ts (route constants)
 ├── config/               # env.ts — the only file that reads import.meta.env
 ├── theme/                # MUI theme: palette, typography, component overrides
-├── layouts/              # MainLayout (app bar + sidebar), AuthLayout (centered card)
+├── layouts/              # AppShell (shared frame), MainLayout, AdminLayout, AuthLayout
 ├── pages/                # One folder per route. Thin: compose features, no logic
 ├── features/             # Business domains — where most code lives
 │   ├── expenses/
@@ -25,6 +25,7 @@ src/
 │   │   ├── utils/        # Pure helpers (calculations, grouping)
 │   │   └── index.ts      # PUBLIC API — the only file others may import
 │   ├── auth/             # login/register, session, route guards (+ schemas/, context/)
+│   ├── admin/            # admin-only user management (UsersManager, adminService)
 │   └── dashboard/        # same shape
 ├── services/
 │   ├── http/             # httpClient: fetch wrapper, adds Bearer token, HttpError
@@ -81,3 +82,17 @@ src/
 | POST   | `/auth/logout`   | — (Bearer token)            | 204                 |
 
 `user` is `{ id, name, email }`. Errors should return JSON `{ message }`; it is shown in the form.
+
+## Roles & the admin area
+
+- `user.role` is `'user' | 'admin'` (from `/auth/me`).
+- **Admin UI lives only under `/admin/*`**, in `AdminLayout` with its own navigation
+  (`layouts/AdminLayout/navigation.ts`). The main app navigation (`layouts/MainLayout/navigation.ts`)
+  never contains admin items.
+- Both layouts are the same `AppShell` with different `nav`; `AdminLayout` adds an "Admin" badge.
+- `/admin` is wrapped once in `<RequireRole roles={['admin']} />`; non-admins are sent to `/`.
+  `/admin` itself redirects to `/admin/users`.
+- The only admin link outside `/admin` is "Admin panel" in the account menu, shown to admins only.
+- **Adding an admin page:** create `pages/AdminXPage`, add `paths.adminX = '/admin/x'`, add the route
+  under the admin block in `router.tsx`, and an item in `AdminLayout/navigation.ts`.
+- UI checks only hide things; the backend checks the role on every `/api/admin` call.

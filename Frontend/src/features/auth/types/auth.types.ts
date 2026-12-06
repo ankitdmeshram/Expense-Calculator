@@ -1,9 +1,12 @@
 import type { ID } from '@/shared/types/common';
 
+export type UserRole = 'user' | 'admin';
+
 export interface User {
   id: ID;
   name: string;
   email: string;
+  role: UserRole;
 }
 
 export interface LoginCredentials {

@@ -11,7 +11,8 @@ import { tokenStorage } from '@/services/storage/tokenStorage';
 const USERS_KEY = 'ea.mock.users';
 const TOKEN_PREFIX = 'mock-token.';
 
-interface StoredUser extends User {
+interface StoredUser extends Omit<User, 'role'> {
+  role?: User['role'];
   passwordHash: string;
 }
 
@@ -25,7 +26,7 @@ async function hash(text: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-const toPublicUser = ({ id, name, email }: StoredUser): User => ({ id, name, email });
+const toPublicUser = ({ id, name, email, role }: StoredUser): User => ({ id, name, email, role: role ?? 'user' });
 const issueToken = (user: StoredUser) => ({ user: toPublicUser(user), token: TOKEN_PREFIX + user.id });
 
 export const mockAuthService: AuthService = {
@@ -49,6 +50,7 @@ export const mockAuthService: AuthService = {
       id: crypto.randomUUID(),
       name,
       email: normalizedEmail,
+      role: 'user',
       passwordHash: await hash(password),
     };
     writeUsers([...users, user]);

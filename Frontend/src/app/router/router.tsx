@@ -1,5 +1,6 @@
-import { createBrowserRouter } from 'react-router';
-import { GuestOnly, RequireAuth } from '@/features/auth';
+import { createBrowserRouter, Navigate } from 'react-router';
+import { GuestOnly, RequireAuth, RequireRole } from '@/features/auth';
+import { AdminLayout } from '@/layouts/AdminLayout';
 import { AuthLayout } from '@/layouts/AuthLayout';
 import { MainLayout } from '@/layouts/MainLayout';
 import { paths } from './paths';
@@ -28,6 +29,23 @@ export const router = createBrowserRouter([
         children: [
           { path: paths.dashboard, lazy: async () => ({ Component: (await import('@/pages/DashboardPage')).default }) },
           { path: paths.expenses, lazy: async () => ({ Component: (await import('@/pages/ExpensesPage')).default }) },
+        ],
+      },
+      // Admin area: everything under /admin, admins only, with its own layout and navigation.
+      {
+        path: paths.admin,
+        element: <RequireRole roles={['admin']} />,
+        children: [
+          {
+            element: <AdminLayout />,
+            children: [
+              { index: true, element: <Navigate to={paths.adminUsers} replace /> },
+              {
+                path: paths.adminUsers,
+                lazy: async () => ({ Component: (await import('@/pages/AdminUsersPage')).default }),
+              },
+            ],
+          },
         ],
       },
     ],

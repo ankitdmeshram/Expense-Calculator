@@ -8,6 +8,10 @@ import MenuItem from '@mui/material/MenuItem';
 import Typography from '@mui/material/Typography';
 import Box from '@mui/material/Box';
 import Logout from '@mui/icons-material/Logout';
+import AdminPanelSettingsOutlined from '@mui/icons-material/AdminPanelSettingsOutlined';
+import ArrowBack from '@mui/icons-material/ArrowBack';
+import { Link, useLocation } from 'react-router';
+import { paths } from '@/app/router/paths';
 import { useAuth } from '@/features/auth';
 
 const initials = (name: string) =>
@@ -21,8 +25,10 @@ const initials = (name: string) =>
 export function UserMenu() {
   const { user, logout } = useAuth();
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
+  const { pathname } = useLocation();
 
   if (!user) return null;
+  const inAdmin = pathname === paths.admin || pathname.startsWith(`${paths.admin}/`);
 
   return (
     <>
@@ -43,6 +49,15 @@ export function UserMenu() {
           </Typography>
         </Box>
         <Divider />
+        {/* The only admin entry point outside /admin: visible to admins only. */}
+        {user.role === 'admin' && (
+          <MenuItem component={Link} to={inAdmin ? paths.dashboard : paths.admin} onClick={() => setAnchorEl(null)}>
+            <ListItemIcon>
+              {inAdmin ? <ArrowBack fontSize="small" /> : <AdminPanelSettingsOutlined fontSize="small" />}
+            </ListItemIcon>
+            {inAdmin ? 'Back to app' : 'Admin panel'}
+          </MenuItem>
+        )}
         <MenuItem
           onClick={() => {
             setAnchorEl(null);

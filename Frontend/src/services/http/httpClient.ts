@@ -13,11 +13,26 @@ export class HttpError extends Error {
   }
 }
 
-type RequestOptions = Omit<RequestInit, 'body'> & { body?: unknown };
+type QueryValue = string | number | boolean | null | undefined;
 
-async function request<T>(path: string, { body, headers, ...init }: RequestOptions = {}): Promise<T> {
+type RequestOptions = Omit<RequestInit, 'body'> & {
+  body?: unknown;
+  /** Appended as ?key=value. null/undefined/'' values are skipped. */
+  query?: Record<string, QueryValue>;
+};
+
+function buildUrl(path: string, query?: Record<string, QueryValue>): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null && value !== '') params.set(key, String(value));
+  }
+  const qs = params.toString();
+  return `${env.apiBaseUrl}${path}${qs ? `?${qs}` : ''}`;
+}
+
+async function request<T>(path: string, { body, headers, query, ...init }: RequestOptions = {}): Promise<T> {
   const token = tokenStorage.get();
-  const response = await fetch(`${env.apiBaseUrl}${path}`, {
+  const response = await fetch(buildUrl(path, query), {
     ...init,
     headers: {
       'Content-Type': 'application/json',

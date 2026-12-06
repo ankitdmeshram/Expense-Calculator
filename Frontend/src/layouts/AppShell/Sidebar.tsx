@@ -9,14 +9,16 @@ import Toolbar from '@mui/material/Toolbar';
 import Typography from '@mui/material/Typography';
 import { env } from '@/config/env';
 import { SIDEBAR_WIDTH } from '@/shared/constants/app';
-import { navItems } from './navigation';
+import ListSubheader from '@mui/material/ListSubheader';
+import type { NavSection } from './types';
 
 interface SidebarProps {
+  nav: NavSection[];
   mobileOpen: boolean;
   onClose: () => void;
 }
 
-export function Sidebar({ mobileOpen, onClose }: SidebarProps) {
+export function Sidebar({ nav, mobileOpen, onClose }: SidebarProps) {
   const content = (
     <>
       <Toolbar>
@@ -24,23 +26,35 @@ export function Sidebar({ mobileOpen, onClose }: SidebarProps) {
           {env.appName}
         </Typography>
       </Toolbar>
-      <List sx={{ px: 1 }}>
-        {navItems.map(({ label, path, icon: Icon }) => (
-          <ListItemButton
-            key={path}
-            component={NavLink}
-            to={path}
-            end
-            onClick={onClose}
-            sx={{ borderRadius: 1, mb: 0.5, '&.active': { bgcolor: 'action.selected' } }}
-          >
-            <ListItemIcon>
-              <Icon />
-            </ListItemIcon>
-            <ListItemText primary={label} />
-          </ListItemButton>
-        ))}
-      </List>
+      {nav.map((section) => (
+        <List
+          key={section.title ?? 'main'}
+          sx={{ px: 1 }}
+          subheader={
+            section.title ? (
+              <ListSubheader disableSticky sx={{ bgcolor: 'transparent', lineHeight: 2.5 }}>
+                {section.title}
+              </ListSubheader>
+            ) : undefined
+          }
+        >
+          {section.items.map(({ label, path, icon: Icon }) => (
+            <ListItemButton
+              key={path}
+              component={NavLink}
+              to={path}
+              end
+              onClick={onClose}
+              sx={{ borderRadius: 1, mb: 0.5, '&.active': { bgcolor: 'action.selected' } }}
+            >
+              <ListItemIcon>
+                <Icon />
+              </ListItemIcon>
+              <ListItemText primary={label} />
+            </ListItemButton>
+          ))}
+        </List>
+      ))}
     </>
   );
 

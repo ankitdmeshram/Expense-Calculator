@@ -96,6 +96,17 @@ src/
 | GET    | `/api/auth/me`       | Bearer | —                           | `user`            |
 | POST   | `/api/auth/logout`   | Bearer | —                           | 204               |
 
+| GET    | `/api/admin/users`            | Admin | query: `page, pageSize, search, role` | `{ items, total, page, pageSize }` |
+| GET    | `/api/admin/users/:id`        | Admin | —                 | `user`            |
+| PATCH  | `/api/admin/users/:id/role`   | Admin | `{ role }`        | `user`            |
+| DELETE | `/api/admin/users/:id`        | Admin | —                 | 204               |
+
+`user` is `{ id, name, email, role, createdAt }`. Roles: `user` (default) and `admin`.
+
+**Admin access:** `requireRole(users, 'admin')` checks the role in the database on every request, so
+changes apply immediately. Admins can't demote or delete themselves, and there's always ≥ 1 admin.
+Make the first admin from the command line: `npm run admin:promote -- you@example.com`.
+
 Login/register are rate-limited to 20 requests per 15 minutes per IP.
 
 ## Deploying on Plesk / cPanel (Node.js / Passenger)
