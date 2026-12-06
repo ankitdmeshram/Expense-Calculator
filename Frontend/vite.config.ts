@@ -4,7 +4,13 @@ import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 const APP_NAME = 'Expense Tracker';
-const BRAND_COLOR = '#2E5BFF';
+/**
+ * The light page background (theme `background.default`). Android paints the installed app's bottom
+ * navigation bar (and launch/task-switcher chrome) with the manifest `theme_color`, so a brand colour
+ * there shows as a coloured strip under the page. The status bar at the top follows
+ * <meta name="theme-color"> instead (index.html + src/app/pwa/ThemeColorSync.tsx).
+ */
+const PAGE_BACKGROUND = '#F5F7FB';
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -27,8 +33,8 @@ export default defineConfig({
         scope: '/',
         display: 'standalone',
         orientation: 'any',
-        theme_color: BRAND_COLOR,
-        background_color: '#F5F7FB',
+        theme_color: PAGE_BACKGROUND,
+        background_color: PAGE_BACKGROUND, // splash screen behind the icon
         categories: ['finance', 'productivity'],
         icons: [
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
