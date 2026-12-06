@@ -1,5 +1,5 @@
-import { PageHeader } from '@/shared/components/PageHeader';
+import { ExpensesView } from '@/features/expenses';
 
 export default function ExpensesPage() {
-  return <PageHeader title="Expenses" subtitle="Add and manage your expenses" />;
+  return <ExpensesView />;
 }

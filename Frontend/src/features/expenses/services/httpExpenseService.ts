@@ -1,0 +1,9 @@
+import { httpClient } from '@/services/http/httpClient';
+import type { Paginated } from '@/shared/types/common';
+import type { Expense } from '../types/expense.types';
+import type { ExpenseService } from './expenseService.types';
+
+export const httpExpenseService: ExpenseService = {
+  list: (params, signal) => httpClient.get<Paginated<Expense>>('/expenses', { query: { ...params }, signal }),
+  create: (input) => httpClient.post<Expense>('/expenses', input),
+};

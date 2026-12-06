@@ -1,6 +1,7 @@
 import { AppError } from '../../shared/errors/AppError.js';
+import type { Paginated } from '../../shared/types/pagination.js';
 import type { UserRepository } from './user.repository.js';
-import { toPublicUser, type ListUsersParams, type Paginated, type PublicUser, type UserRole } from './user.types.js';
+import { toPublicUser, type ListUsersParams, type PublicUser, type UserRole } from './user.types.js';
 
 /** User management rules (used by admin endpoints). Knows nothing about HTTP or Knex. */
 export class UserService {

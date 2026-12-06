@@ -1,3 +1,5 @@
+import type { PageParams } from '../../shared/types/pagination.js';
+
 export const USER_ROLES = ['user', 'admin'] as const;
 export type UserRole = (typeof USER_ROLES)[number];
 
@@ -27,18 +29,9 @@ export interface CreateUserData {
   passwordHash: string;
 }
 
-export interface ListUsersParams {
-  page: number;
-  pageSize: number;
+export interface ListUsersParams extends PageParams {
   search?: string;
   role?: UserRole;
-}
-
-export interface Paginated<T> {
-  items: T[];
-  total: number;
-  page: number;
-  pageSize: number;
 }
 
 export const toPublicUser = ({ id, name, email, role, createdAt }: UserEntity): PublicUser => ({

@@ -2,8 +2,9 @@ import { randomUUID } from 'node:crypto';
 import type { Db } from '../../db/knex.js';
 import { isDuplicateKeyError } from '../../db/errors.js';
 import { AppError } from '../../shared/errors/AppError.js';
+import type { Paginated } from '../../shared/types/pagination.js';
 import type { UserRow } from './user.table.js';
-import type { CreateUserData, ListUsersParams, Paginated, UserEntity, UserRole } from './user.types.js';
+import type { CreateUserData, ListUsersParams, UserEntity, UserRole } from './user.types.js';
 
 /** Data-access contract. Services depend on this, not on Knex. */
 export interface UserRepository {

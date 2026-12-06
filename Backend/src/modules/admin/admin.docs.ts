@@ -1,5 +1,5 @@
-import { z } from 'zod';
 import { bearerAuth, errorResponse, jsonResponse, registry } from '../../docs/registry.js';
+import { paginatedSchema } from '../../shared/validation/pagination.js';
 import { publicUserSchema } from '../users/user.schemas.js';
 import { listUsersQuerySchema, updateRoleSchema, userIdParamsSchema } from './admin.schemas.js';
 
@@ -10,14 +10,7 @@ const authErrors = {
   403: errorResponse('Signed in, but not an admin'),
 };
 
-const userPageSchema = z
-  .object({
-    items: z.array(publicUserSchema),
-    total: z.number().int().meta({ example: 42 }),
-    page: z.number().int().meta({ example: 1 }),
-    pageSize: z.number().int().meta({ example: 20 }),
-  })
-  .meta({ id: 'UserPage' });
+const userPageSchema = paginatedSchema(publicUserSchema, 'UserPage');
 
 registry.registerPath({
   method: 'get',

@@ -96,12 +96,15 @@ src/
 | GET    | `/api/auth/me`       | Bearer | —                           | `user`            |
 | POST   | `/api/auth/logout`   | Bearer | —                           | 204               |
 
+| GET    | `/api/expenses`      | Bearer | query: `page, pageSize, category` | `{ items, total, page, pageSize }` |
+| POST   | `/api/expenses`      | Bearer | `{ title, amount, category, date, note? }` | 201 `expense` |
 | GET    | `/api/admin/users`            | Admin | query: `page, pageSize, search, role` | `{ items, total, page, pageSize }` |
 | GET    | `/api/admin/users/:id`        | Admin | —                 | `user`            |
 | PATCH  | `/api/admin/users/:id/role`   | Admin | `{ role }`        | `user`            |
 | DELETE | `/api/admin/users/:id`        | Admin | —                 | 204               |
 
-`user` is `{ id, name, email, role, createdAt }`. Roles: `user` (default) and `admin`.
+`user` is `{ id, name, email, role, createdAt }`. `expense` is `{ id, title, amount, category, date, note, createdAt }`;
+`date` is a calendar date `YYYY-MM-DD`, `amount` is stored as exact `DECIMAL(12,2)`. Expenses are always scoped to the signed-in user. Roles: `user` (default) and `admin`.
 
 **Admin access:** `requireRole(users, 'admin')` checks the role in the database on every request, so
 changes apply immediately. Admins can't demote or delete themselves, and there's always ≥ 1 admin.

@@ -19,13 +19,14 @@ src/
 ├── features/             # Business domains — where most code lives
 │   ├── expenses/
 │   │   ├── components/   # UI specific to this feature
-│   │   ├── hooks/        # State + data hooks (useExpenses, …)
+│   │   ├── hooks/            # useQuery (load + refetch + abort), useDebouncedValue        # State + data hooks (useExpenses, …)
 │   │   ├── services/     # API/storage calls for this feature
 │   │   ├── types/        # Domain models (Expense, …)
 │   │   ├── utils/        # Pure helpers (calculations, grouping)
 │   │   └── index.ts      # PUBLIC API — the only file others may import
 │   ├── auth/             # login/register, session, route guards (+ schemas/, context/)
 │   ├── admin/            # admin-only user management (UsersManager, adminService)
+│   ├── expenses/         # ExpensesView, AddExpenseDialog, expenseService (HTTP + mock)
 │   └── dashboard/        # same shape
 ├── services/
 │   ├── http/             # httpClient: fetch wrapper, adds Bearer token, HttpError

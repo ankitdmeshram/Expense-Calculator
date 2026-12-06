@@ -1,9 +1,8 @@
 import { z } from 'zod';
+import { paginationQuerySchema } from '../../shared/validation/pagination.js';
 import { USER_ROLES } from '../users/user.types.js';
 
-export const listUsersQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).default(1).meta({ description: 'Page number, starting at 1' }),
-  pageSize: z.coerce.number().int().min(1).max(100).default(20).meta({ description: 'Items per page (max 100)' }),
+export const listUsersQuerySchema = paginationQuerySchema.extend({
   search: z
     .string()
     .trim()
