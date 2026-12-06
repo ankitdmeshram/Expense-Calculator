@@ -3,6 +3,7 @@ import { Outlet } from 'react-router';
 import Box from '@mui/material/Box';
 import Toolbar from '@mui/material/Toolbar';
 import { Header } from './Header';
+import { IosInstallBanner } from './IosInstallBanner';
 import { Sidebar } from './Sidebar';
 import type { NavSection } from './types';
 
@@ -24,6 +25,7 @@ export function AppShell({ nav, badge }: AppShellProps) {
         <Toolbar /> {/* spacer under the fixed AppBar */}
         <Outlet />
       </Box>
+      <IosInstallBanner />
     </Box>
   );
 }

@@ -103,3 +103,24 @@ src/
 - **Adding an admin page:** create `pages/AdminXPage`, add `paths.adminX = '/admin/x'`, add the route
   under the admin block in `router.tsx`, and an item in `AdminLayout/navigation.ts`.
 - UI checks only hide things; the backend checks the role on every `/api/admin` call.
+
+## PWA (installable app)
+
+Set up with `vite-plugin-pwa` in `vite.config.ts` (manifest, icons, Workbox service worker).
+
+- **Cached:** the app shell only (HTML, JS, CSS, icons), so the app installs, starts instantly and opens offline.
+  Fonts are cached on first use. **API responses are never cached** — they are private per user.
+- **Updates:** `registerType: 'prompt'`. After a deploy, open apps show "A new version is available — Reload"
+  (`src/app/pwa/PwaUpdatePrompt.tsx`); nothing reloads by itself. Open apps also check for updates hourly.
+- **Offline:** `src/app/pwa/OfflineNotice.tsx` shows a notice while the device has no connection.
+- **Install:** "Install app" in the account menu (`src/services/pwa/installPrompt.ts`).
+  Chrome/Edge/Android: opens the browser's install dialog. iPhone/iPad (no install dialog for websites):
+  opens the Share → Add to Home Screen steps (`shared/components/IosInstallDialog`), and a one-time
+  banner suggests it (`layouts/AppShell/IosInstallBanner.tsx`; "Not now" hides it for 30 days).
+- **Status bar:** `<meta name="theme-color">` matches the top bar and follows the in-app light/dark toggle
+  (`src/app/pwa/ThemeColorSync.tsx`). iOS tags in `index.html`: standalone window, normal status bar,
+  Home Screen name "Expenses".
+- **Icons:** `public/pwa-192x192.png`, `pwa-512x512.png`, `maskable-icon-512x512.png`, `apple-touch-icon.png`,
+  all drawn from the logo (`shared/components/Logo`, `public/favicon.svg`).
+- **Hosting:** `public/_headers` keeps `sw.js` and the manifest uncached. The service worker is off in
+  `npm run dev`; test it with `npm run build && npm run preview`.

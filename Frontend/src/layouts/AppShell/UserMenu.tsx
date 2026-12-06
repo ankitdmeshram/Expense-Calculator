@@ -7,12 +7,14 @@ import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import Typography from '@mui/material/Typography';
 import Box from '@mui/material/Box';
+import InstallMobileOutlined from '@mui/icons-material/InstallMobileOutlined';
 import Logout from '@mui/icons-material/Logout';
-import AdminPanelSettingsOutlined from '@mui/icons-material/AdminPanelSettingsOutlined';
-import ArrowBack from '@mui/icons-material/ArrowBack';
-import { Link, useLocation } from 'react-router';
-import { paths } from '@/app/router/paths';
+import { Link } from 'react-router';
+import { env } from '@/config/env';
 import { useAuth } from '@/features/auth';
+import { IosInstallDialog } from '@/shared/components/IosInstallDialog';
+import { useInstallPrompt } from '@/services/pwa/installPrompt';
+import { useAdminSwitch } from './useAdminSwitch';
 
 const initials = (name: string) =>
   name
@@ -25,10 +27,11 @@ const initials = (name: string) =>
 export function UserMenu() {
   const { user, logout } = useAuth();
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
-  const { pathname } = useLocation();
+  const admin = useAdminSwitch();
+  const { canInstall, needsManualInstall, install } = useInstallPrompt();
+  const [iosHelpOpen, setIosHelpOpen] = useState(false);
 
   if (!user) return null;
-  const inAdmin = pathname === paths.admin || pathname.startsWith(`${paths.admin}/`);
 
   return (
     <>
@@ -49,13 +52,29 @@ export function UserMenu() {
           </Typography>
         </Box>
         <Divider />
-        {/* The only admin entry point outside /admin: visible to admins only. */}
-        {user.role === 'admin' && (
-          <MenuItem component={Link} to={inAdmin ? paths.dashboard : paths.admin} onClick={() => setAnchorEl(null)}>
+        {/* Same link as the top-bar Admin button; admins only. */}
+        {admin && (
+          <MenuItem component={Link} to={admin.to} onClick={() => setAnchorEl(null)}>
             <ListItemIcon>
-              {inAdmin ? <ArrowBack fontSize="small" /> : <AdminPanelSettingsOutlined fontSize="small" />}
+              <admin.icon fontSize="small" />
             </ListItemIcon>
-            {inAdmin ? 'Back to app' : 'Admin panel'}
+            {admin.inAdmin ? admin.label : 'Admin panel'}
+          </MenuItem>
+        )}
+        {/* Chrome/Edge/Android: the browser's install dialog. iPhone/iPad: the Add to Home Screen steps.
+            Hidden once installed. */}
+        {(canInstall || needsManualInstall) && (
+          <MenuItem
+            onClick={() => {
+              setAnchorEl(null);
+              if (canInstall) void install();
+              else setIosHelpOpen(true);
+            }}
+          >
+            <ListItemIcon>
+              <InstallMobileOutlined fontSize="small" />
+            </ListItemIcon>
+            Install app
           </MenuItem>
         )}
         <MenuItem
@@ -70,6 +89,7 @@ export function UserMenu() {
           Sign out
         </MenuItem>
       </Menu>
+      <IosInstallDialog open={iosHelpOpen} onClose={() => setIosHelpOpen(false)} appName={env.appName} />
     </>
   );
 }

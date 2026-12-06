@@ -1,7 +1,7 @@
 {
   "name": "backend",
   "version": "1.0.0",
-  "description": "Expense Analyzer REST API",
+  "description": "Expense Tracker REST API",
   "license": "ISC",
   "author": "",
   "type": "module",

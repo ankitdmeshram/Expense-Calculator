@@ -13,9 +13,9 @@ export function buildOpenApiDocument() {
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
     openapi: '3.1.0',
     info: {
-      title: 'Expense Analyzer API',
+      title: 'Expense Tracker API',
       version: '1.0.0',
-      description: 'REST API for the Expense Analyzer app. Errors always return `{ message, code, details? }`.',
+      description: 'REST API for the Expense Tracker app. Errors always return `{ message, code, details? }`.',
     },
     servers: [{ url: '/api' }],
   });

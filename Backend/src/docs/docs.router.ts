@@ -14,7 +14,7 @@ export function createDocsRouter(): Router {
     '/',
     swaggerUi.serve,
     swaggerUi.setup(document, {
-      customSiteTitle: 'Expense Analyzer API',
+      customSiteTitle: 'Expense Tracker API',
       swaggerOptions: { persistAuthorization: true },
     }),
   );

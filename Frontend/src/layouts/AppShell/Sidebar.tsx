@@ -6,8 +6,8 @@ import ListItemButton from '@mui/material/ListItemButton';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
 import Toolbar from '@mui/material/Toolbar';
-import Typography from '@mui/material/Typography';
 import { env } from '@/config/env';
+import { Logo } from '@/shared/components/Logo';
 import { SIDEBAR_WIDTH } from '@/shared/constants/app';
 import ListSubheader from '@mui/material/ListSubheader';
 import type { NavSection } from './types';
@@ -22,9 +22,7 @@ export function Sidebar({ nav, mobileOpen, onClose }: SidebarProps) {
   const content = (
     <>
       <Toolbar>
-        <Typography variant="h6" noWrap>
-          {env.appName}
-        </Typography>
+        <Logo name={env.appName} size={28} variant="subtitle1" />
       </Toolbar>
       {nav.map((section) => (
         <List
