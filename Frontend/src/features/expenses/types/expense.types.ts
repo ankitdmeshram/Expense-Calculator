@@ -22,8 +22,14 @@ export interface ExpenseInput {
   note?: string | null;
 }
 
-export interface ListExpensesParams {
+/** What the expense list can be narrowed to. Dates are 'YYYY-MM-DD', both included. */
+export interface ExpenseFilters {
+  categoryId?: ID;
+  from?: ISODateString;
+  to?: ISODateString;
+}
+
+export interface ListExpensesParams extends ExpenseFilters {
   page: number; // 1-based
   pageSize: number;
-  categoryId?: ID;
 }

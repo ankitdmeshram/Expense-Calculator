@@ -7,4 +7,5 @@ export { ExpensesView } from './components/ExpensesView';
 export { ExpenseFormDialog } from './components/ExpenseFormDialog';
 export { useExpenses } from './hooks/useExpenses';
 export { expenseService } from './services/expenseService';
-export type { Expense, ExpenseInput, ListExpensesParams } from './types/expense.types';
+export { expenseFiltersSearch } from './utils/expenseFilters';
+export type { Expense, ExpenseFilters, ExpenseInput, ListExpensesParams } from './types/expense.types';

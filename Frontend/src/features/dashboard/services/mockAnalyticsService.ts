@@ -34,6 +34,7 @@ export const mockAnalyticsService: AnalyticsService = {
 
     const categories = new Map<string, Expense[]>();
     for (const e of current) categories.set(e.category.id, [...(categories.get(e.category.id) ?? []), e]);
+    const previousItems = inRange(all, previousRange);
 
     const periodOf = (date: string) => (granularity === 'day' ? date : date.slice(0, 7));
     const periods = granularity === 'day' ? eachDayISO(range.from, range.to) : eachMonthISO(range.from, range.to);
@@ -42,11 +43,17 @@ export const mockAnalyticsService: AnalyticsService = {
       ...range,
       granularity,
       total: { ...total, dailyAverage: Math.round((total.amount / days) * 100) / 100 },
-      previous: { ...previousRange, ...sum(inRange(all, previousRange)) },
+      previous: { ...previousRange, ...sum(previousItems) },
       byCategory: [...categories.values()]
         .map((items) => {
           const t = sum(items);
-          return { category: items[0]!.category, ...t, share: total.amount > 0 ? t.amount / total.amount : 0 };
+          const category = items[0]!.category;
+          return {
+            category,
+            ...t,
+            share: total.amount > 0 ? t.amount / total.amount : 0,
+            previousAmount: sum(previousItems.filter((e) => e.category.id === category.id)).amount,
+          };
         })
         .sort((a, b) => b.amount - a.amount),
       overTime: periods.map((period) => ({ period, ...sum(current.filter((e) => periodOf(e.date) === period)) })),

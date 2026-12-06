@@ -21,8 +21,8 @@ export interface SpendingSummary extends DateRange {
   total: Totals & { dailyAverage: number };
   /** The same number of days right before `from`. */
   previous: DateRange & Totals;
-  /** Largest first; `share` is 0–1. */
-  byCategory: (Totals & { category: CategoryRef; share: number })[];
+  /** Categories with spending, largest first; `share` is 0–1; `previousAmount` is the previous period's (0 if none). */
+  byCategory: (Totals & { category: CategoryRef; share: number; previousAmount: number })[];
   /** Every bucket, zero-filled. `period` is 'YYYY-MM-DD' or 'YYYY-MM'. */
   overTime: (Totals & { period: string })[];
   /** Monday (1) to Sunday (7), zero-filled. */

@@ -1,12 +1,20 @@
 import { useMemo } from 'react';
 import { EChart, useChartTheme, type EChartsOption } from '@/shared/components/EChart';
 import { formatCurrency } from '@/shared/utils/formatCurrency';
-import type { SpendingSummary } from '../types/summary.types';
+import type { DateRange, SpendingSummary } from '../types/summary.types';
+import { bucketRange } from '../utils/dateRange';
 import { periodLabel, periodLabelLong } from '../utils/labels';
 import { countLabel, moneyAxes, tightGrid } from './chartBase';
 
-/** Bars per day (short ranges) or per month (long ranges). */
-export function SpendingOverTimeChart({ summary, height }: { summary: SpendingSummary; height: number }) {
+interface SpendingOverTimeChartProps {
+  summary: SpendingSummary;
+  height: number;
+  /** Called with the dates of the clicked bar (a day, or a month cut to the period). */
+  onSelectRange?: (range: DateRange) => void;
+}
+
+/** Bars per day (short ranges) or per month (long ranges). Click a bar to see its expenses. */
+export function SpendingOverTimeChart({ summary, height, onSelectRange }: SpendingOverTimeChartProps) {
   const theme = useChartTheme();
   const { overTime, granularity } = summary;
 
@@ -44,6 +52,13 @@ export function SpendingOverTimeChart({ summary, height }: { summary: SpendingSu
       option={option}
       height={height}
       ariaLabel={`Spending per ${granularity} from ${summary.from} to ${summary.to}`}
+      onSelect={
+        onSelectRange &&
+        ((index) => {
+          const point = overTime[index];
+          if (point) onSelectRange(bucketRange(point.period, summary));
+        })
+      }
     />
   );
 }

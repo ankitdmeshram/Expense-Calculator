@@ -1,22 +1,34 @@
+import { useState } from 'react';
 import { Link as RouterLink } from 'react-router';
 import Button from '@mui/material/Button';
 import List from '@mui/material/List';
 import ListItem from '@mui/material/ListItem';
 import ListItemAvatar from '@mui/material/ListItemAvatar';
+import ListItemButton from '@mui/material/ListItemButton';
 import ListItemText from '@mui/material/ListItemText';
 import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
-import { CategoryAvatar } from '@/features/categories';
-import { useExpenses } from '@/features/expenses';
+import { CategoryAvatar, useCategories } from '@/features/categories';
+import { ExpenseFormDialog, useExpenses, type Expense } from '@/features/expenses';
 import { formatCurrency } from '@/shared/utils/formatCurrency';
 import { formatDate } from '@/shared/utils/formatDate';
 import { ChartCard } from './ChartCard';
 
 const COUNT = 5;
 
-/** The latest few expenses (any date), with a link to the full list. */
-export function RecentExpenses({ expensesPath, height }: { expensesPath: string; height: number }) {
-  const { data, error } = useExpenses(1, COUNT, '');
+interface RecentExpensesProps {
+  expensesPath: string;
+  height: number;
+  /** After an expense was edited here, so the numbers and charts can reload. */
+  onChanged?: () => void;
+}
+
+/** The latest few expenses (any date), with a link to the full list. Tap one to edit it. */
+export function RecentExpenses({ expensesPath, height, onChanged }: RecentExpensesProps) {
+  const { data, error, refetch } = useExpenses(1, COUNT);
+  const [editing, setEditing] = useState<Expense | null>(null);
+  // Only needed once the edit dialog opens; cheap, and the dialog lists them.
+  const { data: categories = [], refetch: refetchCategories } = useCategories();
 
   return (
     <ChartCard
@@ -32,22 +44,42 @@ export function RecentExpenses({ expensesPath, height }: { expensesPath: string;
       <List disablePadding sx={{ minHeight: height }}>
         {data
           ? data.items.map((expense) => (
-              <ListItem key={expense.id} disableGutters sx={{ py: 0.75 }}>
-                <ListItemAvatar sx={{ minWidth: 48 }}>
-                  <CategoryAvatar category={expense.category} size={36} />
-                </ListItemAvatar>
-                <ListItemText
-                  primary={expense.title}
-                  secondary={`${formatDate(expense.date)} · ${expense.category.name}`}
-                  slotProps={{ primary: { noWrap: true, sx: { fontWeight: 500 } }, secondary: { noWrap: true } }}
-                />
-                <Typography variant="body2" sx={{ fontWeight: 600, whiteSpace: 'nowrap', ml: 2 }}>
-                  {formatCurrency(expense.amount)}
-                </Typography>
+              <ListItem key={expense.id} disablePadding>
+                {/* Negative margin + equal padding: the hover background grows around the row, which stays aligned. */}
+                <ListItemButton
+                  onClick={() => setEditing(expense)}
+                  aria-label={`Edit ${expense.title}, ${formatCurrency(expense.amount)}, ${formatDate(expense.date)}`}
+                  sx={{ py: 0.75, px: 1, mx: -1, borderRadius: 1 }}
+                >
+                  <ListItemAvatar sx={{ minWidth: 48 }}>
+                    <CategoryAvatar category={expense.category} size={36} />
+                  </ListItemAvatar>
+                  <ListItemText
+                    primary={expense.title}
+                    secondary={`${formatDate(expense.date)} · ${expense.category.name}`}
+                    slotProps={{ primary: { noWrap: true, sx: { fontWeight: 500 } }, secondary: { noWrap: true } }}
+                  />
+                  <Typography variant="body2" sx={{ fontWeight: 600, whiteSpace: 'nowrap', ml: 2 }}>
+                    {formatCurrency(expense.amount)}
+                  </Typography>
+                </ListItemButton>
               </ListItem>
             ))
           : Array.from({ length: COUNT }, (_, i) => <Skeleton key={i} height={52} />)}
       </List>
+
+      <ExpenseFormDialog
+        open={!!editing}
+        expense={editing}
+        categories={categories}
+        onCategoryCreated={refetchCategories}
+        onClose={() => setEditing(null)}
+        onSaved={() => {
+          setEditing(null);
+          refetch();
+          onChanged?.();
+        }}
+      />
     </ChartCard>
   );
 }

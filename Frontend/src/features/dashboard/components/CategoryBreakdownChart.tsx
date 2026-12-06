@@ -1,5 +1,7 @@
 import { useMemo } from 'react';
+import { Link as RouterLink, useNavigate } from 'react-router';
 import Box from '@mui/material/Box';
+import ButtonBase from '@mui/material/ButtonBase';
 import Grid from '@mui/material/Grid';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
@@ -13,9 +15,17 @@ import { countLabel } from './chartBase';
 /** How many categories get a row in the list next to the donut; the rest are summed up. */
 const LIST_SIZE = 5;
 
+interface CategoryBreakdownChartProps {
+  summary: SpendingSummary;
+  height: number;
+  /** Where a slice or a list row goes, e.g. that category's expenses in this period. */
+  categoryLink?: (categoryId: string) => string;
+}
+
 /** Donut of spending per category (in each category's own colour), with a ranked list beside it. */
-export function CategoryBreakdownChart({ summary, height }: { summary: SpendingSummary; height: number }) {
+export function CategoryBreakdownChart({ summary, height, categoryLink }: CategoryBreakdownChartProps) {
   const theme = useChartTheme();
+  const navigate = useNavigate();
   const { byCategory, total } = summary;
 
   const option = useMemo<EChartsOption>(
@@ -59,31 +69,60 @@ export function CategoryBreakdownChart({ summary, height }: { summary: SpendingS
   return (
     <Grid container spacing={2} sx={{ alignItems: 'center' }}>
       <Grid size={{ xs: 12, sm: 5 }}>
-        <EChart option={option} height={height} ariaLabel="Spending by category" />
+        <EChart
+          option={option}
+          height={height}
+          ariaLabel="Spending by category"
+          onSelect={
+            categoryLink &&
+            ((index) => {
+              const c = byCategory[index];
+              if (c) void navigate(categoryLink(c.category.id));
+            })
+          }
+        />
       </Grid>
       <Grid size={{ xs: 12, sm: 7 }}>
-        <Stack spacing={1.5}>
-          {listed.map((c) => (
-            <Stack key={c.category.id} direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
-              <CategoryAvatar category={c.category} size={32} />
-              <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Stack direction="row" sx={{ justifyContent: 'space-between', gap: 1 }}>
-                  <Typography variant="body2" noWrap sx={{ fontWeight: 500 }}>
-                    {c.category.name}
-                  </Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 600, whiteSpace: 'nowrap' }}>
-                    {formatCurrency(c.amount)}
-                  </Typography>
-                </Stack>
-                <Box sx={{ mt: 0.5, height: 4, borderRadius: 2, bgcolor: 'action.hover', overflow: 'hidden' }}>
-                  <Box sx={{ width: `${c.share * 100}%`, height: '100%', bgcolor: c.category.color }} />
+        <Stack spacing={0.5}>
+          {listed.map((c) => {
+            const row = (
+              <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+                <CategoryAvatar category={c.category} size={32} />
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Stack direction="row" sx={{ justifyContent: 'space-between', gap: 1 }}>
+                    <Typography variant="body2" noWrap sx={{ fontWeight: 500 }}>
+                      {c.category.name}
+                    </Typography>
+                    <Typography variant="body2" sx={{ fontWeight: 600, whiteSpace: 'nowrap' }}>
+                      {formatCurrency(c.amount)}
+                    </Typography>
+                  </Stack>
+                  <Box sx={{ mt: 0.5, height: 4, borderRadius: 2, bgcolor: 'action.hover', overflow: 'hidden' }}>
+                    <Box sx={{ width: `${c.share * 100}%`, height: '100%', bgcolor: c.category.color }} />
+                  </Box>
                 </Box>
+                <Typography variant="caption" color="text.secondary" sx={{ width: 36, textAlign: 'right' }}>
+                  {formatShare(c.share)}
+                </Typography>
+              </Stack>
+            );
+            // Negative margin + equal padding: the hover background grows around the row, which stays aligned.
+            const rowBox = { display: 'block', mx: -1, px: 1, py: 0.75, borderRadius: 1, textAlign: 'left' } as const;
+            return categoryLink ? (
+              <ButtonBase
+                key={c.category.id}
+                component={RouterLink}
+                to={categoryLink(c.category.id)}
+                sx={{ ...rowBox, '&:hover, &.Mui-focusVisible': { bgcolor: 'action.hover' } }}
+              >
+                {row}
+              </ButtonBase>
+            ) : (
+              <Box key={c.category.id} sx={rowBox}>
+                {row}
               </Box>
-              <Typography variant="caption" color="text.secondary" sx={{ width: 36, textAlign: 'right' }}>
-                {formatShare(c.share)}
-              </Typography>
-            </Stack>
-          ))}
+            );
+          })}
           {rest.length > 0 && (
             <Typography variant="caption" color="text.secondary">
               +{rest.length} more {rest.length === 1 ? 'category' : 'categories'} · {formatCurrency(restAmount)}

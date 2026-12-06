@@ -27,3 +27,13 @@ export function toISODate(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
+
+/** The dates a chart bucket covers ('YYYY-MM-DD' = that day, 'YYYY-MM' = that month), kept inside `within`. */
+export function bucketRange(period: string, within: { from: string; to: string }): { from: string; to: string } {
+  if (period.length === 10) return { from: period, to: period };
+  const first = `${period}-01`;
+  const next = new Date(`${first}T00:00:00Z`);
+  next.setUTCMonth(next.getUTCMonth() + 1);
+  const last = addDaysISO(fromUtc(next.getTime()), -1);
+  return { from: first < within.from ? within.from : first, to: last > within.to ? within.to : last };
+}

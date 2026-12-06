@@ -27,6 +27,9 @@ export interface ExpenseData {
 
 export interface ListExpensesParams extends PageParams {
   categoryId?: string;
+  /** Calendar dates 'YYYY-MM-DD', both included. */
+  from?: string;
+  to?: string;
 }
 
 export const toPublicExpense = ({ userId: _userId, ...expense }: ExpenseEntity): PublicExpense => expense;

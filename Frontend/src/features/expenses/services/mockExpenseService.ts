@@ -54,11 +54,12 @@ const toStored = (input: ExpenseInput) => ({
 });
 
 export const mockExpenseService: ExpenseService = {
-  async list({ page, pageSize, categoryId }) {
+  async list({ page, pageSize, categoryId, from, to }) {
     await delay();
     const categories = mockCategoryStore.all();
     const all = read()
       .filter((e) => !categoryId || categoryIdOf(e) === categoryId)
+      .filter((e) => (!from || e.date >= from) && (!to || e.date <= to))
       .sort(byNewest);
     return {
       items: all.slice((page - 1) * pageSize, page * pageSize).map((e) => toExpense(e, categories)),

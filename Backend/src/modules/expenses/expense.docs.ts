@@ -11,7 +11,7 @@ registry.registerPath({
   tags,
   security,
   summary: 'List my expenses',
-  description: 'Newest date first. Only the signed-in user’s expenses.',
+  description: 'Newest date first. Only the signed-in user’s expenses. Filter by category and/or a date range (`from`, `to`, both included).',
   request: { query: listExpensesQuerySchema },
   responses: {
     200: jsonResponse('A page of expenses', paginatedSchema(publicExpenseSchema, 'ExpensePage')),

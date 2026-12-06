@@ -20,20 +20,27 @@ export class AnalyticsService {
     const granularity: Granularity = days <= MAX_DAILY_BUCKET_DAYS ? 'day' : 'month';
     const previousRange = { from: addDays(range.from, -days), to: addDays(range.from, -1) };
 
-    const [total, previous, byCategory, overTime, byWeekday] = await Promise.all([
+    const [total, previous, byCategory, previousByCategory, overTime, byWeekday] = await Promise.all([
       this.analytics.totals(userId, range),
       this.analytics.totals(userId, previousRange),
       this.analytics.byCategory(userId, range),
+      this.analytics.byCategory(userId, previousRange),
       this.analytics.overTime(userId, range, granularity),
       this.analytics.byWeekday(userId, range),
     ]);
+
+    const previousAmounts = new Map(previousByCategory.map((c) => [c.category.id, c.amount]));
 
     return {
       ...range,
       granularity,
       total: { ...total, dailyAverage: round2(total.amount / days) },
       previous: { ...previousRange, ...previous },
-      byCategory: byCategory.map((c) => ({ ...c, share: total.amount > 0 ? c.amount / total.amount : 0 })),
+      byCategory: byCategory.map((c) => ({
+        ...c,
+        share: total.amount > 0 ? c.amount / total.amount : 0,
+        previousAmount: previousAmounts.get(c.category.id) ?? 0,
+      })),
       overTime: fillPeriods(overTime, granularity === 'day' ? eachDay(range.from, range.to) : eachMonth(range.from, range.to)),
       byWeekday: [1, 2, 3, 4, 5, 6, 7].map(
         (weekday) => byWeekday.find((w) => w.weekday === weekday) ?? { weekday, amount: 0, count: 0 },

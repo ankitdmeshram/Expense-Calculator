@@ -26,9 +26,9 @@ src/
 │   │   └── index.ts      # PUBLIC API — the only file others may import
 │   ├── auth/             # login/register, session, route guards (+ schemas/, context/)
 │   ├── admin/            # admin-only user management (UsersManager, adminService)
-│   ├── dashboard/        # DashboardView: stat cards + ECharts charts (over time, by category, by weekday), analyticsService (HTTP + mock)
+│   ├── dashboard/        # DashboardView: stat cards + ECharts charts, analyticsService. Cards, bars, categories link to the filtered Expenses list; recent rows open the edit dialog
 │   ├── categories/       # CategoriesView, CategoryFormDialog, CategoryChip/Avatar/Icon, categoryService (HTTP + mock)
-│   ├── expenses/         # ExpensesView, ExpenseFormDialog (add/edit), DeleteExpenseDialog, expenseService (HTTP + mock)
+│   ├── expenses/         # ExpensesView (filters in the URL: ?category=&from=&to=, build links with expenseFiltersSearch), ExpenseFormDialog (add/edit), DeleteExpenseDialog, expenseService
 │   └── dashboard/        # same shape
 ├── services/
 │   ├── http/             # httpClient: fetch wrapper, adds Bearer token, HttpError

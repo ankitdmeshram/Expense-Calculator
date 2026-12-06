@@ -33,9 +33,13 @@ export const expenseIdParamsSchema = z.object({
   id: z.uuid('Invalid expense id'),
 });
 
-export const listExpensesQuerySchema = paginationQuerySchema.extend({
-  categoryId: categoryIdSchema.optional(),
-});
+export const listExpensesQuerySchema = paginationQuerySchema
+  .extend({
+    categoryId: categoryIdSchema.optional(),
+    from: z.iso.date('Use the format YYYY-MM-DD').optional().meta({ description: 'Only expenses on or after this date' }),
+    to: z.iso.date('Use the format YYYY-MM-DD').optional().meta({ description: 'Only expenses on or before this date' }),
+  })
+  .refine(({ from, to }) => !from || !to || from <= to, { message: '“from” must be on or before “to”', path: ['to'] });
 
 export const publicExpenseSchema = z
   .object({

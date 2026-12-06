@@ -96,7 +96,7 @@ src/
 | GET    | `/api/auth/me`       | Bearer | —                           | `user`            |
 | POST   | `/api/auth/logout`   | Bearer | —                           | 204               |
 
-| GET    | `/api/expenses`      | Bearer | query: `page, pageSize, categoryId` | `{ items, total, page, pageSize }` |
+| GET    | `/api/expenses`      | Bearer | query: `page, pageSize, categoryId, from, to` (dates included) | `{ items, total, page, pageSize }` |
 | POST   | `/api/expenses`      | Bearer | `{ title, amount, categoryId, date, note? }` | 201 `expense` |
 | PUT    | `/api/expenses/:id`  | Bearer | `{ title, amount, categoryId, date, note? }` (all fields) | `expense`, 404 if not yours |
 | DELETE | `/api/expenses/:id`  | Bearer | — | 204, 404 if not yours |
@@ -104,7 +104,7 @@ src/
 | POST   | `/api/categories`     | Bearer | `{ name, icon, color }` | 201 `category`, 409 if the name is taken |
 | PUT    | `/api/categories/:id` | Bearer | `{ name, icon, color }` | `category`, 403 for built-ins |
 | DELETE | `/api/categories/:id` | Bearer | — | 204; its expenses move to `other`; 403 for built-ins |
-| GET    | `/api/analytics/summary` | Bearer | query: `from, to` (YYYY-MM-DD, both included) | totals, previous period, `byCategory`, `overTime` (per day ≤ 62 days, else per month, zero-filled), `byWeekday` |
+| GET    | `/api/analytics/summary` | Bearer | query: `from, to` (YYYY-MM-DD, both included) | totals, previous period, `byCategory` (each with `share` and `previousAmount`), `overTime` (per day ≤ 62 days, else per month, zero-filled), `byWeekday` |
 | GET    | `/api/admin/users`            | Admin | query: `page, pageSize, search, role` | `{ items, total, page, pageSize }` |
 | GET    | `/api/admin/users/:id`        | Admin | —                 | `user`            |
 | PATCH  | `/api/admin/users/:id/role`   | Admin | `{ role }`        | `user`            |

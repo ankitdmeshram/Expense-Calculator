@@ -26,7 +26,12 @@ export const summarySchema = z
       .object({ from: z.iso.date(), to: z.iso.date(), ...totals })
       .meta({ description: 'The same number of days right before `from`, for comparison' }),
     byCategory: z.array(
-      z.object({ category: categoryRefSchema, ...totals, share: z.number().meta({ description: 'Part of the total, 0–1' }) }),
+      z.object({
+        category: categoryRefSchema,
+        ...totals,
+        share: z.number().meta({ description: 'Part of the total, 0–1' }),
+        previousAmount: z.number().meta({ description: 'This category in the previous period (0 if nothing)' }),
+      }),
     ),
     overTime: z.array(
       z.object({ period: z.string().meta({ description: "'YYYY-MM-DD' or 'YYYY-MM'" }), ...totals }),

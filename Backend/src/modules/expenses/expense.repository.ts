@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { Knex } from 'knex';
 import type { Db } from '../../db/knex.js';
 import type { Paginated } from '../../shared/types/pagination.js';
 import type { ExpenseRow } from './expense.table.js';
@@ -47,6 +48,15 @@ const toEntity = (row: ExpenseWithCategoryRow): ExpenseEntity => ({
   createdAt: row.created_at,
 });
 
+type ListFilters = Omit<ListExpensesParams, 'page' | 'pageSize'>;
+
+/** The list filters, for the page query (`prefix` 'e.') and the count query (no alias). */
+function applyFilters(q: Knex.QueryBuilder, { categoryId, from, to }: ListFilters, prefix: string) {
+  if (categoryId) q.where(`${prefix}category_id`, categoryId);
+  if (from) q.where(`${prefix}expense_date`, '>=', from);
+  if (to) q.where(`${prefix}expense_date`, '<=', to);
+}
+
 export class KnexExpenseRepository implements ExpenseRepository {
   constructor(private readonly db: Db) {}
 
@@ -79,12 +89,10 @@ export class KnexExpenseRepository implements ExpenseRepository {
     return row ? toEntity(row) : null;
   }
 
-  async list(userId: string, { page, pageSize, categoryId }: ListExpensesParams) {
+  async list(userId: string, { page, pageSize, ...filters }: ListExpensesParams) {
     const [rows, countRow] = await Promise.all([
       this.withCategory(userId)
-        .modify((q) => {
-          if (categoryId) q.where('e.category_id', categoryId);
-        })
+        .modify(applyFilters, filters, 'e.')
         .orderBy([
           { column: 'e.expense_date', order: 'desc' },
           { column: 'e.created_at', order: 'desc' },
@@ -93,9 +101,7 @@ export class KnexExpenseRepository implements ExpenseRepository {
         .offset((page - 1) * pageSize),
       this.db('expenses')
         .where({ user_id: userId })
-        .modify((q) => {
-          if (categoryId) q.where({ category_id: categoryId });
-        })
+        .modify(applyFilters, filters, '')
         .count<{ total: number | string }>({ total: '*' })
         .first(),
     ]);
