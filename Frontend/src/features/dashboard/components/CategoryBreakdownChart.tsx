@@ -7,7 +7,7 @@ import { CategoryAvatar } from '@/features/categories';
 import { EChart, useChartTheme, type EChartsOption } from '@/shared/components/EChart';
 import { formatCompactCurrency, formatCurrency } from '@/shared/utils/formatCurrency';
 import type { SpendingSummary } from '../types/summary.types';
-import { escapeHtml, formatPercent } from '../utils/labels';
+import { escapeHtml, formatPercent, formatShare } from '../utils/labels';
 import { countLabel } from './chartBase';
 
 /** How many categories get a row in the list next to the donut; the rest are summed up. */
@@ -80,7 +80,7 @@ export function CategoryBreakdownChart({ summary, height }: { summary: SpendingS
                 </Box>
               </Box>
               <Typography variant="caption" color="text.secondary" sx={{ width: 36, textAlign: 'right' }}>
-                {formatPercent(c.share * 100)}
+                {formatShare(c.share)}
               </Typography>
             </Stack>
           ))}

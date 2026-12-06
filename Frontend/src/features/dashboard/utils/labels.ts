@@ -25,6 +25,9 @@ export const percentChange = (current: number, previous: number) =>
 export const formatPercent = (value: number, digits = 0) =>
   `${value.toLocaleString(DEFAULT_LOCALE, { maximumFractionDigits: digits })}%`;
 
+/** A share (0–1) as a percent; tiny but non-zero shares read "<1%" instead of a misleading "0%". */
+export const formatShare = (share: number) => (share > 0 && share < 0.005 ? '<1%' : formatPercent(share * 100));
+
 /** ECharts tooltips are HTML: escape anything a user typed (e.g. category names). */
 export const escapeHtml = (text: string) =>
   text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);

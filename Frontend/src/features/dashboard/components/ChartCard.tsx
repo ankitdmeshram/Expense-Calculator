@@ -21,7 +21,7 @@ interface ChartCardProps {
 /** A dashboard panel: title, then a chart (or a skeleton / an empty message of the same size). */
 export function ChartCard({ title, subtitle, height, loading, emptyText, action, children }: ChartCardProps) {
   return (
-    <Card sx={{ height: '100%', p: 2.5 }}>
+    <Card sx={{ height: '100%', p: { xs: 2, sm: 2.5 } }}>
       <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', mb: 1.5, gap: 1 }}>
         <Box>
           <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 600 }}>

@@ -22,6 +22,7 @@ export const moneyAxes = (theme: ChartTheme, categories: string[]) => ({
   },
   yAxis: {
     type: 'value',
+    splitNumber: 4, // ~4 gridlines: readable on short phone charts too
     axisLabel: { color: theme.textSecondary, formatter: (v: number) => formatCompactCurrency(v) },
     splitLine: { lineStyle: { color: theme.divider, type: 'dashed' } },
   },

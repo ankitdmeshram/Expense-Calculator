@@ -12,8 +12,8 @@ export function PageHeader({ title, subtitle, actions }: PageHeaderProps) {
   return (
     <Stack
       direction={{ xs: 'column', sm: 'row' }}
-      spacing={2}
-      sx={{ mb: 3, justifyContent: 'space-between', alignItems: { sm: 'center' } }}
+      spacing={{ xs: 1.5, sm: 2 }}
+      sx={{ mb: { xs: 2, sm: 3 }, justifyContent: 'space-between', alignItems: { sm: 'center' } }}
     >
       <div>
         <Typography variant="h4" component="h1">
