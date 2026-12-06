@@ -26,7 +26,8 @@ src/
 │   │   └── index.ts      # PUBLIC API — the only file others may import
 │   ├── auth/             # login/register, session, route guards (+ schemas/, context/)
 │   ├── admin/            # admin-only user management (UsersManager, adminService)
-│   ├── expenses/         # ExpensesView, AddExpenseDialog, expenseService (HTTP + mock)
+│   ├── categories/       # CategoriesView, CategoryFormDialog, CategoryChip/Avatar/Icon, categoryService (HTTP + mock)
+│   ├── expenses/         # ExpensesView, ExpenseFormDialog (add/edit), DeleteExpenseDialog, expenseService (HTTP + mock)
 │   └── dashboard/        # same shape
 ├── services/
 │   ├── http/             # httpClient: fetch wrapper, adds Bearer token, HttpError

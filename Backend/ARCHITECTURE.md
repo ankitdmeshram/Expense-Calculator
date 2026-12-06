@@ -96,14 +96,22 @@ src/
 | GET    | `/api/auth/me`       | Bearer | —                           | `user`            |
 | POST   | `/api/auth/logout`   | Bearer | —                           | 204               |
 
-| GET    | `/api/expenses`      | Bearer | query: `page, pageSize, category` | `{ items, total, page, pageSize }` |
-| POST   | `/api/expenses`      | Bearer | `{ title, amount, category, date, note? }` | 201 `expense` |
+| GET    | `/api/expenses`      | Bearer | query: `page, pageSize, categoryId` | `{ items, total, page, pageSize }` |
+| POST   | `/api/expenses`      | Bearer | `{ title, amount, categoryId, date, note? }` | 201 `expense` |
+| PUT    | `/api/expenses/:id`  | Bearer | `{ title, amount, categoryId, date, note? }` (all fields) | `expense`, 404 if not yours |
+| DELETE | `/api/expenses/:id`  | Bearer | — | 204, 404 if not yours |
+| GET    | `/api/categories`     | Bearer | — | built-in + your own, each with `isDefault`, `expenseCount` |
+| POST   | `/api/categories`     | Bearer | `{ name, icon, color }` | 201 `category`, 409 if the name is taken |
+| PUT    | `/api/categories/:id` | Bearer | `{ name, icon, color }` | `category`, 403 for built-ins |
+| DELETE | `/api/categories/:id` | Bearer | — | 204; its expenses move to `other`; 403 for built-ins |
 | GET    | `/api/admin/users`            | Admin | query: `page, pageSize, search, role` | `{ items, total, page, pageSize }` |
 | GET    | `/api/admin/users/:id`        | Admin | —                 | `user`            |
 | PATCH  | `/api/admin/users/:id/role`   | Admin | `{ role }`        | `user`            |
 | DELETE | `/api/admin/users/:id`        | Admin | —                 | 204               |
 
-`user` is `{ id, name, email, role, createdAt }`. `expense` is `{ id, title, amount, category, date, note, createdAt }`;
+`user` is `{ id, name, email, role, createdAt }`. `expense` is `{ id, title, amount, category: { id, name, icon, color }, date, note, createdAt }`;
+`category` is `{ id, name, icon, color, isDefault, expenseCount }`. Built-in categories have readable ids (`food`, …, `other`)
+and `user_id` NULL; custom ones are UUIDs owned by one user;
 `date` is a calendar date `YYYY-MM-DD`, `amount` is stored as exact `DECIMAL(12,2)`. Expenses are always scoped to the signed-in user. Roles: `user` (default) and `admin`.
 
 **Admin access:** `requireRole(users, 'admin')` checks the role in the database on every request, so

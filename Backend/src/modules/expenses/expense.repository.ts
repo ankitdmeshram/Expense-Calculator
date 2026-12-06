@@ -2,21 +2,46 @@ import { randomUUID } from 'node:crypto';
 import type { Db } from '../../db/knex.js';
 import type { Paginated } from '../../shared/types/pagination.js';
 import type { ExpenseRow } from './expense.table.js';
-import type { CreateExpenseData, ExpenseEntity, ListExpensesParams } from './expense.types.js';
+import type { ExpenseData, ExpenseEntity, ListExpensesParams } from './expense.types.js';
 
 /** Every method is scoped to one user: a user can never read or change another's expenses. */
 export interface ExpenseRepository {
-  create(userId: string, data: CreateExpenseData): Promise<ExpenseEntity>;
+  create(userId: string, data: ExpenseData): Promise<ExpenseEntity>;
   findById(userId: string, id: string): Promise<ExpenseEntity | null>;
   list(userId: string, params: ListExpensesParams): Promise<Paginated<ExpenseEntity>>;
+  /** Null when the expense doesn't exist or belongs to someone else. */
+  update(userId: string, id: string, data: ExpenseData): Promise<ExpenseEntity | null>;
+  /** False when the expense doesn't exist or belongs to someone else. */
+  delete(userId: string, id: string): Promise<boolean>;
 }
 
-const toEntity = (row: ExpenseRow): ExpenseEntity => ({
+/** An expense row joined with the few category columns the API embeds. */
+type ExpenseWithCategoryRow = Omit<ExpenseRow, 'updated_at'> & {
+  category_name: string;
+  category_icon: string;
+  category_color: string;
+};
+
+const COLUMNS = [
+  'e.id',
+  'e.user_id',
+  'e.title',
+  'e.amount',
+  'e.category_id',
+  'e.expense_date',
+  'e.note',
+  'e.created_at',
+  'c.name as category_name',
+  'c.icon as category_icon',
+  'c.color as category_color',
+];
+
+const toEntity = (row: ExpenseWithCategoryRow): ExpenseEntity => ({
   id: row.id,
   userId: row.user_id,
   title: row.title,
   amount: Number(row.amount),
-  category: row.category,
+  category: { id: row.category_id, name: row.category_name, icon: row.category_icon, color: row.category_color },
   date: row.expense_date.toISOString().slice(0, 10),
   note: row.note,
   createdAt: row.created_at,
@@ -25,38 +50,71 @@ const toEntity = (row: ExpenseRow): ExpenseEntity => ({
 export class KnexExpenseRepository implements ExpenseRepository {
   constructor(private readonly db: Db) {}
 
-  async create(userId: string, { title, amount, category, date, note }: CreateExpenseData) {
+  /** The user's expenses, each joined with its category. */
+  private withCategory(userId: string) {
+    return this.db('expenses as e')
+      .join('categories as c', 'c.id', 'e.category_id')
+      .where('e.user_id', userId)
+      .select<ExpenseWithCategoryRow[]>(COLUMNS);
+  }
+
+  async create(userId: string, { title, amount, categoryId, date, note }: ExpenseData) {
     const id = randomUUID();
-    await this.db('expenses').insert({ id, user_id: userId, title, amount, category, expense_date: date, note });
+    await this.db('expenses').insert({
+      id,
+      user_id: userId,
+      title,
+      amount,
+      category_id: categoryId,
+      expense_date: date,
+      note,
+    });
     const expense = await this.findById(userId, id);
     if (!expense) throw new Error(`Expense ${id} not found after insert`);
     return expense;
   }
 
   async findById(userId: string, id: string) {
-    const row = await this.db('expenses').where({ id, user_id: userId }).first();
+    const [row] = await this.withCategory(userId).where('e.id', id);
     return row ? toEntity(row) : null;
   }
 
-  async list(userId: string, { page, pageSize, category }: ListExpensesParams) {
-    const query = this.db('expenses')
-      .where({ user_id: userId })
-      .modify((q) => {
-        if (category) q.where({ category });
-      });
-
+  async list(userId: string, { page, pageSize, categoryId }: ListExpensesParams) {
     const [rows, countRow] = await Promise.all([
-      query
-        .clone()
+      this.withCategory(userId)
+        .modify((q) => {
+          if (categoryId) q.where('e.category_id', categoryId);
+        })
         .orderBy([
-          { column: 'expense_date', order: 'desc' },
-          { column: 'created_at', order: 'desc' },
+          { column: 'e.expense_date', order: 'desc' },
+          { column: 'e.created_at', order: 'desc' },
         ])
         .limit(pageSize)
         .offset((page - 1) * pageSize),
-      query.clone().count<{ total: number | string }>({ total: '*' }).first(),
+      this.db('expenses')
+        .where({ user_id: userId })
+        .modify((q) => {
+          if (categoryId) q.where({ category_id: categoryId });
+        })
+        .count<{ total: number | string }>({ total: '*' })
+        .first(),
     ]);
 
     return { items: rows.map(toEntity), total: Number(countRow?.total ?? 0), page, pageSize };
+  }
+
+  async update(userId: string, id: string, { title, amount, categoryId, date, note }: ExpenseData) {
+    // MySQL reports 0 changed rows when nothing changed, so check the row exists first instead.
+    const own = await this.db('expenses').where({ id, user_id: userId }).first('id');
+    if (!own) return null;
+    await this.db('expenses')
+      .where({ id, user_id: userId })
+      .update({ title, amount, category_id: categoryId, expense_date: date, note });
+    return this.findById(userId, id);
+  }
+
+  async delete(userId: string, id: string) {
+    const deleted = await this.db('expenses').where({ id, user_id: userId }).delete();
+    return deleted > 0;
   }
 }

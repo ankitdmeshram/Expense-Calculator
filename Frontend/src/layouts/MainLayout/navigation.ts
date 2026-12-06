@@ -1,4 +1,5 @@
 import DashboardOutlined from '@mui/icons-material/DashboardOutlined';
+import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import ReceiptLongOutlined from '@mui/icons-material/ReceiptLongOutlined';
 import { paths } from '@/app/router/paths';
 import type { NavSection } from '@/layouts/AppShell';
@@ -9,6 +10,7 @@ export const appNav: NavSection[] = [
     items: [
       { label: 'Dashboard', path: paths.dashboard, icon: DashboardOutlined },
       { label: 'Expenses', path: paths.expenses, icon: ReceiptLongOutlined },
+      { label: 'Categories', path: paths.categories, icon: LabelOutlined },
     ],
   },
 ];

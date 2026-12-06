@@ -29,6 +29,10 @@ export const router = createBrowserRouter([
         children: [
           { path: paths.dashboard, lazy: async () => ({ Component: (await import('@/pages/DashboardPage')).default }) },
           { path: paths.expenses, lazy: async () => ({ Component: (await import('@/pages/ExpensesPage')).default }) },
+          {
+            path: paths.categories,
+            lazy: async () => ({ Component: (await import('@/pages/CategoriesPage')).default }),
+          },
         ],
       },
       // Admin area: everything under /admin, admins only, with its own layout and navigation.

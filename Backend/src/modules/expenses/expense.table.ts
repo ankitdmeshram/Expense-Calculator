@@ -1,5 +1,4 @@
 import type { Knex } from 'knex';
-import type { ExpenseCategory } from './expense.types.js';
 
 /** Exact shape of a row in the `expenses` table. */
 export interface ExpenseRow {
@@ -7,7 +6,7 @@ export interface ExpenseRow {
   user_id: string;
   title: string;
   amount: string; // DECIMAL comes back from mysql2 as a string, to keep it exact
-  category: ExpenseCategory;
+  category_id: string; // FK to categories.id
   expense_date: Date; // DATE, read as UTC midnight (connection timezone is 'Z')
   note: string | null;
   created_at: Date;

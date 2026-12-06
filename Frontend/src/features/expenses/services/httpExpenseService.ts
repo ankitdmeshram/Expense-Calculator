@@ -6,4 +6,6 @@ import type { ExpenseService } from './expenseService.types';
 export const httpExpenseService: ExpenseService = {
   list: (params, signal) => httpClient.get<Paginated<Expense>>('/expenses', { query: { ...params }, signal }),
   create: (input) => httpClient.post<Expense>('/expenses', input),
+  update: (id, input) => httpClient.put<Expense>(`/expenses/${encodeURIComponent(id)}`, input),
+  remove: (id) => httpClient.delete<void>(`/expenses/${encodeURIComponent(id)}`),
 };

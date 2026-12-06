@@ -1,16 +1,4 @@
 import { z } from 'zod';
-import type { ExpenseCategory } from '../types/expense.types';
-
-const CATEGORY_VALUES = [
-  'food',
-  'transport',
-  'housing',
-  'utilities',
-  'shopping',
-  'health',
-  'entertainment',
-  'other',
-] as const satisfies readonly ExpenseCategory[];
 
 // Same rules as the backend (Backend/src/modules/expenses/expense.schemas.ts).
 // The amount is typed as text, then turned into a number.
@@ -24,7 +12,7 @@ export const expenseFormSchema = z.object({
     .transform(Number)
     .refine((n) => n > 0, 'Amount must be more than 0')
     .refine((n) => n <= 9_999_999_999.99, 'Amount is too large'),
-  category: z.enum(CATEGORY_VALUES, { error: 'Pick a category' }),
+  categoryId: z.string().min(1, 'Pick a category'),
   date: z.iso.date('Pick a date'),
   note: z.string().trim().max(500, 'Note is too long'),
 });

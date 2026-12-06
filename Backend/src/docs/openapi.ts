@@ -5,6 +5,7 @@ import { registry } from './registry.js';
 import '../modules/health/health.docs.js';
 import '../modules/auth/auth.docs.js';
 import '../modules/expenses/expense.docs.js';
+import '../modules/categories/category.docs.js';
 import '../modules/admin/admin.docs.js';
 
 export function buildOpenApiDocument() {

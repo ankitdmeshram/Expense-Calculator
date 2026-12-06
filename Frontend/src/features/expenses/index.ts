@@ -4,6 +4,5 @@
  * never from its internal files.
  */
 export { ExpensesView } from './components/ExpensesView';
-export { AddExpenseDialog } from './components/AddExpenseDialog';
-export { EXPENSE_CATEGORIES, categoryInfo } from './constants/categories';
-export type { Expense, ExpenseCategory, CreateExpenseInput, ListExpensesParams } from './types/expense.types';
+export { ExpenseFormDialog } from './components/ExpenseFormDialog';
+export type { Expense, ExpenseInput, ListExpensesParams } from './types/expense.types';

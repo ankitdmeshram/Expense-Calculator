@@ -13,23 +13,49 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import AddIcon from '@mui/icons-material/Add';
 import ReceiptLongOutlined from '@mui/icons-material/ReceiptLongOutlined';
+import { useCategories } from '@/features/categories';
 import { PageHeader } from '@/shared/components/PageHeader';
-import { EXPENSE_CATEGORIES } from '../constants/categories';
+import { getErrorMessage } from '@/shared/utils/getErrorMessage';
 import { useExpenses } from '../hooks/useExpenses';
-import type { ExpenseCategory } from '../types/expense.types';
-import { AddExpenseDialog } from './AddExpenseDialog';
+import { expenseService } from '../services/expenseService';
+import type { Expense } from '../types/expense.types';
+import { DeleteExpenseDialog } from './DeleteExpenseDialog';
+import { ExpenseFormDialog } from './ExpenseFormDialog';
 import { ExpenseTable } from './ExpenseTable';
 
-/** The Expenses screen: add button, category filter, paged list. */
+type Notice = { severity: 'success' | 'error'; message: string } | null;
+
+/** The Expenses screen: add button, category filter, paged list with edit and delete. */
 export function ExpensesView() {
   const [page, setPage] = useState(0); // MUI is 0-based, the API is 1-based
   const [pageSize, setPageSize] = useState(20);
-  const [category, setCategory] = useState<ExpenseCategory | ''>('');
+  const [categoryId, setCategoryId] = useState(''); // '' = all categories
   const [adding, setAdding] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
-  const { data, error, loading, refetch } = useExpenses(page + 1, pageSize, category);
+  const [editing, setEditing] = useState<Expense | null>(null);
+  const [toDelete, setToDelete] = useState<Expense | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [notice, setNotice] = useState<Notice>(null);
+  const { data, error, loading, refetch } = useExpenses(page + 1, pageSize, categoryId);
+  const { data: categories = [], refetch: refetchCategories } = useCategories();
 
-  const isEmpty = data?.total === 0 && !category;
+  const confirmDelete = async () => {
+    if (!toDelete) return;
+    setDeleting(true);
+    try {
+      await expenseService.remove(toDelete.id);
+      setNotice({ severity: 'success', message: `Deleted “${toDelete.title}”` });
+      setToDelete(null);
+      // If that was the only row on a later page, step back a page; otherwise just reload.
+      if (page > 0 && data?.items.length === 1) setPage(page - 1);
+      else refetch();
+    } catch (err) {
+      setNotice({ severity: 'error', message: getErrorMessage(err) });
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const isEmpty = data?.total === 0 && !categoryId;
   const addButton = (
     <Button variant="contained" startIcon={<AddIcon />} onClick={() => setAdding(true)}>
       Add expense
@@ -45,9 +71,9 @@ export function ExpensesView() {
           <TextField
             select
             label="Category"
-            value={category}
+            value={categories.some((c) => c.id === categoryId) ? categoryId : ''}
             onChange={(e) => {
-              setCategory(e.target.value as ExpenseCategory | '');
+              setCategoryId(e.target.value);
               setPage(0);
             }}
             fullWidth={false}
@@ -55,9 +81,9 @@ export function ExpensesView() {
             slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
           >
             <MenuItem value="">All categories</MenuItem>
-            {EXPENSE_CATEGORIES.map(({ value, label }) => (
-              <MenuItem key={value} value={value}>
-                {label}
+            {categories.map(({ id, name }) => (
+              <MenuItem key={id} value={id}>
+                {name}
               </MenuItem>
             ))}
           </TextField>
@@ -102,7 +128,7 @@ export function ExpensesView() {
                 No expenses in this category.
               </Typography>
             ) : (
-              <ExpenseTable expenses={data?.items ?? []} />
+              <ExpenseTable expenses={data?.items ?? []} onEdit={setEditing} onDelete={setToDelete} />
             )}
             <TablePagination
               component="div"
@@ -120,20 +146,40 @@ export function ExpensesView() {
         )}
       </Card>
 
-      <AddExpenseDialog
+      <ExpenseFormDialog
         open={adding}
+        categories={categories}
+        onCategoryCreated={refetchCategories}
         onClose={() => setAdding(false)}
-        onCreated={(expense) => {
+        onSaved={(expense) => {
           setAdding(false);
-          setNotice(`Added “${expense.title}”`);
+          setNotice({ severity: 'success', message: `Added “${expense.title}”` });
           // Show it: back to the first page of all categories (newest first).
-          if (page !== 0 || category) {
+          if (page !== 0 || categoryId) {
             setPage(0);
-            setCategory('');
+            setCategoryId('');
           } else {
             refetch();
           }
         }}
+      />
+      <ExpenseFormDialog
+        open={!!editing}
+        expense={editing}
+        categories={categories}
+        onCategoryCreated={refetchCategories}
+        onClose={() => setEditing(null)}
+        onSaved={(expense) => {
+          setEditing(null);
+          setNotice({ severity: 'success', message: `Saved “${expense.title}”` });
+          refetch();
+        }}
+      />
+      <DeleteExpenseDialog
+        expense={toDelete}
+        deleting={deleting}
+        onCancel={() => setToDelete(null)}
+        onConfirm={confirmDelete}
       />
       <Snackbar
         open={!!notice}
@@ -142,8 +188,8 @@ export function ExpensesView() {
         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
       >
         {notice ? (
-          <Alert severity="success" variant="filled" onClose={() => setNotice(null)}>
-            {notice}
+          <Alert severity={notice.severity} variant="filled" onClose={() => setNotice(null)}>
+            {notice.message}
           </Alert>
         ) : undefined}
       </Snackbar>

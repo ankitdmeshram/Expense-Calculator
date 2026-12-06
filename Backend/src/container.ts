@@ -4,6 +4,9 @@ import { authenticate } from './middlewares/authenticate.js';
 import { requireRole } from './middlewares/requireRole.js';
 import { AdminController } from './modules/admin/admin.controller.js';
 import { AuthController } from './modules/auth/auth.controller.js';
+import { CategoryController } from './modules/categories/category.controller.js';
+import { KnexCategoryRepository } from './modules/categories/category.repository.js';
+import { CategoryService } from './modules/categories/category.service.js';
 import { ExpenseController } from './modules/expenses/expense.controller.js';
 import { KnexExpenseRepository } from './modules/expenses/expense.repository.js';
 import { ExpenseService } from './modules/expenses/expense.service.js';
@@ -26,11 +29,13 @@ export function createContainer() {
   // Repositories
   const userRepository = new KnexUserRepository(db);
   const expenseRepository = new KnexExpenseRepository(db);
+  const categoryRepository = new KnexCategoryRepository(db);
 
   // Services
   const authService = new AuthService(userRepository, passwordService, tokenService);
   const userService = new UserService(userRepository);
-  const expenseService = new ExpenseService(expenseRepository);
+  const expenseService = new ExpenseService(expenseRepository, categoryRepository);
+  const categoryService = new CategoryService(categoryRepository);
 
   // HTTP
   const requireAuth = authenticate(tokenService);
@@ -38,8 +43,9 @@ export function createContainer() {
   const authController = new AuthController(authService);
   const adminController = new AdminController(userService);
   const expenseController = new ExpenseController(expenseService);
+  const categoryController = new CategoryController(categoryService);
 
-  return { db, requireAuth, requireAdmin, authController, adminController, expenseController };
+  return { db, requireAuth, requireAdmin, authController, adminController, expenseController, categoryController };
 }
 
 export type Container = ReturnType<typeof createContainer>;
