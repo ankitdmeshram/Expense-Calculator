@@ -53,7 +53,7 @@ export function LoansView() {
   const active = data?.filter((l) => !l.completed) ?? [];
   const repaid = data?.filter((l) => l.completed) ?? [];
   const outstanding = active.reduce((sum, l) => sum + l.outstanding, 0);
-  const borrowed = active.reduce((sum, l) => sum + l.principal, 0);
+  const borrowed = active.reduce((sum, l) => sum + l.amountLent, 0);
   const perMonth = active.reduce((sum, l) => sum + l.emi, 0);
   const next = active[0]; // soonest EMI first
   const overdue = active.filter((l) => l.nextDueDate < today);

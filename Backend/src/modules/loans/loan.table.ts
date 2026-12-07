@@ -9,6 +9,7 @@ export interface LoanRow {
   name: string;
   type: LoanType;
   principal: string; // DECIMAL comes back from mysql2 as a string, to keep it exact
+  disbursed_amount: string | null;
   annual_rate: string;
   tenure_months: number;
   emi: string;
@@ -22,9 +23,11 @@ export interface LoanRow {
   updated_at: Date;
 }
 
-type Writable = 'principal' | 'annual_rate' | 'emi' | 'first_emi_date' | 'start_date' | 'next_due_date';
+type Writable =
+  'principal' | 'disbursed_amount' | 'annual_rate' | 'emi' | 'first_emi_date' | 'start_date' | 'next_due_date';
 type Written = {
   principal: number;
+  disbursed_amount: number | null;
   annual_rate: number;
   emi: number;
   first_emi_date: string;

@@ -9,8 +9,10 @@ export interface LoanEntity {
   userId: string;
   name: string;
   type: LoanType;
-  /** Amount borrowed. */
+  /** Sanctioned amount. */
   principal: number;
+  /** Paid out so far, if less than sanctioned (staged disbursement); null: all of it. EMIs are on this. */
+  disbursedAmount: number | null;
   /** Fixed interest, % per year. */
   annualRate: number;
   tenureMonths: number;
@@ -47,6 +49,10 @@ export type PublicLoan = Omit<LoanEntity, 'userId'> & {
   interestPaid: number;
   totalInterest: number;
   totalPayable: number;
+  /** What the EMIs are on: disbursedAmount, or principal when not given. */
+  amountLent: number;
+  /** principal − amountLent: sanctioned but not paid out yet. */
+  undisbursed: number;
 };
 
 /** Every editable field. */
@@ -54,6 +60,7 @@ export interface LoanData {
   name: string;
   type: LoanType;
   principal: number;
+  disbursedAmount: number | null;
   annualRate: number;
   tenureMonths: number;
   emi: number;

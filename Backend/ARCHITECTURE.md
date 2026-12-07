@@ -114,7 +114,7 @@ src/
 | POST   | `/api/subscriptions/:id/skip` | Bearer | — | `subscription` (next bill, no expense) |
 | POST   | `/api/subscriptions/:id/undo` | Bearer | — | `{ subscription, removedExpense }`; 409 if nothing to undo |
 | GET    | `/api/loans`                  | Bearer | — | all yours: being repaid (soonest EMI first), then repaid; with `outstanding`, `instalmentsPaid`, `nextAmount`, `endDate`, interest totals |
-| POST   | `/api/loans`                  | Bearer | `{ name, type, principal, annualRate, tenureMonths, emi?, categoryId, firstEmiDate, instalmentsPaid?, note? }` | 201 `loan`; no `emi` = calculated; 422 if the EMI can't repay it in the tenure |
+| POST   | `/api/loans`                  | Bearer | `{ name, type, principal, disbursedAmount?, annualRate, tenureMonths, emi?, categoryId, firstEmiDate, instalmentsPaid?, note? }` | 201 `loan`; no `emi` = calculated; 422 if the EMI can't repay it in the tenure |
 | PUT    | `/api/loans/:id`              | Bearer | same as POST (all fields) | `loan`; moving the next EMI restarts undo history there |
 | DELETE | `/api/loans/:id`              | Bearer | — | 204; its paid expenses stay |
 | POST   | `/api/loans/:id/pay`          | Bearer | `{ amount, paidOn, note? }` | 201 `{ loan, expense }`; 409 if repaid or already paid |
@@ -147,6 +147,8 @@ tenure, EMI, first EMI date); the schedule, outstanding balance and interest are
 schedule and form preview). `next_due_date` works like a subscription's: EMIs before it are paid, those before
 `start_date` outside the app ("EMIs already paid" when it was added). Pay/undo use the same conditional update +
 transaction, linked by `expenses.loan_id` + `due_date` (unique). A loan is repaid once the pointer passes the last EMI.
+Optional `disbursed_amount` is the part of the sanctioned `principal` paid out so far; when set, the schedule, EMI and
+interest are worked out on it (`amountLent`), and `undisbursed` = principal − disbursed.
 
 **Admin access:** `requireRole(users, 'admin')` checks the role in the database on every request, so
 changes apply immediately. Admins can't demote or delete themselves, and there's always ≥ 1 admin.

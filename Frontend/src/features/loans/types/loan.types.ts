@@ -10,8 +10,10 @@ export interface Loan {
   id: ID;
   name: string;
   type: LoanType;
-  /** Amount borrowed. */
+  /** Sanctioned amount. */
   principal: number;
+  /** Paid out so far, if less than sanctioned; null: all of it. EMIs are on this. */
+  disbursedAmount: number | null;
   /** Fixed interest, % per year. */
   annualRate: number;
   tenureMonths: number;
@@ -42,6 +44,10 @@ export interface Loan {
   interestPaid: number;
   totalInterest: number;
   totalPayable: number;
+  /** What the EMIs are on: disbursedAmount, or principal when not given. */
+  amountLent: number;
+  /** Sanctioned but not paid out yet. */
+  undisbursed: number;
   createdAt: string;
 }
 
@@ -50,6 +56,8 @@ export interface LoanInput {
   name: string;
   type: LoanType;
   principal: number;
+  /** Optional: paid out so far, if less than sanctioned. */
+  disbursedAmount: number | null;
   annualRate: number;
   tenureMonths: number;
   /** Null: calculated by the server. */

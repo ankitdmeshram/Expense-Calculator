@@ -16,9 +16,16 @@ const monthsBetween = (from: string, to: string) => {
   return index(to) - index(from);
 };
 
+/**
+ * What the EMIs are worked out on: the amount disbursed so far (e.g. an under-construction home paid out in
+ * stages), or the whole sanctioned amount when no disbursed amount is given.
+ */
+const lentOf = (loan: { principal: number; disbursedAmount: number | null }) => loan.disbursedAmount ?? loan.principal;
+
 /** The stored loan plus where it stands today (outstanding, interest paid, …), from its schedule. */
 export function toPublicLoan({ userId: _userId, ...loan }: LoanEntity): PublicLoan {
-  const schedule = amortize(loan.principal, loan.annualRate, loan.tenureMonths, loan.emi);
+  const amountLent = lentOf(loan);
+  const schedule = amortize(amountLent, loan.annualRate, loan.tenureMonths, loan.emi);
   const instalments = schedule.length;
   const instalmentsPaid = Math.min(Math.max(monthsBetween(loan.firstEmiDate, loan.nextDueDate), 0), instalments);
   return {
@@ -29,6 +36,8 @@ export function toPublicLoan({ userId: _userId, ...loan }: LoanEntity): PublicLo
     endDate: shiftBillingDate(loan.firstEmiDate, instalments - 1, loan.emiDay),
     completed: instalmentsPaid >= instalments,
     ...standing(schedule, instalmentsPaid),
+    amountLent,
+    undisbursed: Math.round((loan.principal - amountLent) * 100) / 100,
   };
 }
 
@@ -134,9 +143,13 @@ export class LoanService {
     if (!(await this.categories.findAccessible(userId, dto.categoryId))) {
       throw AppError.validation({ categoryId: ['Pick a category'] });
     }
-    const required = emiFor(dto.principal, dto.annualRate, dto.tenureMonths);
+    if (dto.disbursedAmount !== null && dto.disbursedAmount > dto.principal) {
+      throw AppError.validation({ disbursedAmount: ['Can’t be more than the sanctioned amount'] });
+    }
+    const lent = lentOf(dto);
+    const required = emiFor(lent, dto.annualRate, dto.tenureMonths);
     const chosen = emi ?? required;
-    const schedule = amortize(dto.principal, dto.annualRate, dto.tenureMonths, chosen);
+    const schedule = amortize(lent, dto.annualRate, dto.tenureMonths, chosen);
     const last = schedule[schedule.length - 1]!;
     if (schedule.length === dto.tenureMonths && last.payment > chosen + Math.max(1, chosen * 0.01)) {
       throw AppError.validation({

@@ -39,6 +39,7 @@ const fieldsOf = (i: LoanInput) => ({
   name: i.name,
   type: i.type,
   principal: i.principal,
+  disbursedAmount: i.disbursedAmount,
   annualRate: i.annualRate,
   tenureMonths: i.tenureMonths,
   categoryId: i.categoryId,
@@ -50,7 +51,11 @@ function toLoan(s: Stored): Loan {
   const { categoryId, payments, ...rest } = s;
   const category = mockCategoryStore.find(categoryId) ?? mockCategoryStore.find(MOCK_FALLBACK_CATEGORY_ID)!;
   const paid = Object.values(payments);
-  const preview = previewLoan(s, Math.max(monthsBetween(s.firstEmiDate, s.nextDueDate), 0));
+  const amountLent = s.disbursedAmount ?? s.principal;
+  const preview = previewLoan(
+    { ...s, principal: amountLent },
+    Math.max(monthsBetween(s.firstEmiDate, s.nextDueDate), 0),
+  );
   const instalmentsPaid = Math.min(Math.max(monthsBetween(s.firstEmiDate, s.nextDueDate), 0), preview.instalments);
   return {
     ...rest,
@@ -67,6 +72,8 @@ function toLoan(s: Stored): Loan {
     interestPaid: preview.interestPaid,
     totalInterest: preview.totalInterest,
     totalPayable: preview.totalPayable,
+    amountLent,
+    undisbursed: Math.round((s.principal - amountLent) * 100) / 100,
   };
 }
 
@@ -87,9 +94,13 @@ const invalid = (field: string, message: string) =>
 /** Same checks as the backend; returns the EMI to store and the next EMI date. */
 function check(input: LoanInput) {
   if (!mockCategoryStore.find(input.categoryId)) throw invalid('categoryId', 'Pick a category');
-  const required = emiFor(input.principal, input.annualRate, input.tenureMonths);
+  if (input.disbursedAmount !== null && input.disbursedAmount > input.principal) {
+    throw invalid('disbursedAmount', 'Can’t be more than the sanctioned amount');
+  }
+  const lent = input.disbursedAmount ?? input.principal;
+  const required = emiFor(lent, input.annualRate, input.tenureMonths);
   const emi = input.emi ?? required;
-  const { schedule } = previewLoan({ ...input, emi }, 0);
+  const { schedule } = previewLoan({ ...input, principal: lent, emi }, 0);
   const last = schedule[schedule.length - 1]!;
   if (schedule.length === input.tenureMonths && last.payment > emi + Math.max(1, emi * 0.01)) {
     throw invalid(

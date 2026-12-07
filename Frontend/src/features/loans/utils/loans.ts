@@ -48,14 +48,15 @@ export interface ScheduleRow {
 
 /** Every EMI with its date. */
 export function loanSchedule(loan: {
-  principal: number;
+  /** What the EMIs are on (the amount disbursed, else sanctioned). */
+  amountLent: number;
   annualRate: number;
   tenureMonths: number;
   emi: number;
   firstEmiDate: string;
   emiDay: number;
 }): ScheduleRow[] {
-  return amortize(loan.principal, loan.annualRate, loan.tenureMonths, loan.emi).map((row) => ({
+  return amortize(loan.amountLent, loan.annualRate, loan.tenureMonths, loan.emi).map((row) => ({
     ...row,
     date: shiftBillingDate(loan.firstEmiDate, row.number - 1, loan.emiDay),
   }));

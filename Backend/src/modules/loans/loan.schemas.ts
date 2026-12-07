@@ -17,7 +17,14 @@ export const loanBodySchema = z
   .object({
     name: z.string().trim().min(1, 'Name is required').max(100, 'Name is too long').meta({ example: 'HDFC home loan' }),
     type: z.enum(LOAN_TYPES, { error: 'Pick a loan type' }).meta({ example: 'home' }),
-    principal: amountSchema.meta({ example: 2500000, description: 'Amount borrowed' }),
+    principal: amountSchema.meta({ example: 3700000, description: 'Sanctioned amount' }),
+    disbursedAmount: amountSchema
+      .nullish()
+      .transform((v) => v ?? null)
+      .meta({
+        example: 3485000,
+        description: 'Paid out so far, if less than sanctioned (optional). EMIs and interest are worked out on it.',
+      }),
     annualRate: z
       .number({ error: 'Interest rate must be a number' })
       .min(0, 'Interest rate can’t be negative')
@@ -67,6 +74,7 @@ export const publicLoanSchema = z
     name: z.string().meta({ example: 'HDFC home loan' }),
     type: z.enum(LOAN_TYPES),
     principal: z.number().meta({ example: 2500000 }),
+    disbursedAmount: z.number().nullable().meta({ example: 2490000 }),
     annualRate: z.number().meta({ example: 8.5 }),
     tenureMonths: z.int().meta({ example: 240 }),
     emi: z.number().meta({ example: 21696 }),
@@ -88,6 +96,8 @@ export const publicLoanSchema = z
     interestPaid: z.number(),
     totalInterest: z.number(),
     totalPayable: z.number(),
+    amountLent: z.number().meta({ description: 'What the EMIs are on: disbursedAmount, else principal' }),
+    undisbursed: z.number().meta({ description: 'principal − amountLent' }),
     createdAt: z.iso.datetime(),
   })
   .meta({ id: 'Loan' });

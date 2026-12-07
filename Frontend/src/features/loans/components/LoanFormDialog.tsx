@@ -43,6 +43,7 @@ const toFormValues = (loan?: Loan | null): LoanFormInput =>
         name: loan.name,
         type: loan.type,
         principal: money(loan.principal),
+        disbursedAmount: loan.disbursedAmount === null ? '' : money(loan.disbursedAmount),
         annualRate: String(loan.annualRate),
         tenureMonths: String(loan.tenureMonths),
         emi: money(loan.emi),
@@ -55,6 +56,7 @@ const toFormValues = (loan?: Loan | null): LoanFormInput =>
         name: '',
         type: 'home',
         principal: '',
+        disbursedAmount: '',
         annualRate: '',
         tenureMonths: '',
         emi: '',
@@ -116,20 +118,24 @@ export function LoanFormDialog({ open, loan, categories, onClose, onSaved }: Loa
   }, [categories, loan]);
 
   // Live numbers for the EMI hint and the preview.
-  const [principalText, rateText, tenureText, emiText, firstEmiDate, paidText] = useWatch({
+  const [principalText, rateText, tenureText, emiText, firstEmiDate, paidText, disbursedText] = useWatch({
     control,
-    name: ['principal', 'annualRate', 'tenureMonths', 'emi', 'firstEmiDate', 'instalmentsPaid'],
+    name: ['principal', 'annualRate', 'tenureMonths', 'emi', 'firstEmiDate', 'instalmentsPaid', 'disbursedAmount'],
   });
   const principal = num(principalText);
+  const disbursed = num(disbursedText);
+  // EMIs are on what has been paid out: the disbursed amount when it's given (and valid), else the sanction.
+  const lent = principal && disbursed && disbursed <= principal ? disbursed : principal;
+  const undisbursed = principal && lent ? Math.round((principal - lent) * 100) / 100 : 0;
   const rate = num(rateText, 60);
   const tenure = num(tenureText, 480);
   const validTenure = tenure !== null && Number.isInteger(tenure) && tenure >= 1 ? tenure : null;
-  const calculated = principal && rate !== null && validTenure ? emiFor(principal, rate, validTenure) : null;
+  const calculated = lent && rate !== null && validTenure ? emiFor(lent, rate, validTenure) : null;
   const emi = num(emiText) || calculated;
   const paid = num(paidText) ?? 0;
   const preview =
-    principal && rate !== null && validTenure && emi
-      ? previewLoan({ principal, annualRate: rate, tenureMonths: validTenure, emi }, paid)
+    lent && rate !== null && validTenure && emi
+      ? previewLoan({ principal: lent, annualRate: rate, tenureMonths: validTenure, emi }, paid)
       : null;
   // A date input passes half-typed values (e.g. year 0002 while typing 2025): only use a real, plausible date.
   const validDate = isPlausibleDate(firstEmiDate);
@@ -236,7 +242,7 @@ export function LoanFormDialog({ open, loan, categories, onClose, onSaved }: Loa
             </Stack>
             <Stack direction="row" spacing={2}>
               <TextField
-                label="Amount borrowed"
+                label="Sanctioned amount"
                 placeholder="0"
                 {...register('principal')}
                 error={!!errors.principal}
@@ -257,6 +263,23 @@ export function LoanFormDialog({ open, loan, categories, onClose, onSaved }: Loa
                 }}
               />
             </Stack>
+            <TextField
+              label="Amount disbursed (optional)"
+              placeholder={principal ? money(principal) : 'Same as sanctioned'}
+              {...register('disbursedAmount')}
+              error={!!errors.disbursedAmount}
+              helperText={
+                errors.disbursedAmount?.message ??
+                (undisbursed > 0
+                  ? `${formatCurrency(undisbursed)} yet to be disbursed. EMI and interest are on ${formatCurrency(lent!)}.`
+                  : 'If the bank has paid out only part so far. EMI and interest are worked out on it.')
+              }
+              slotProps={{
+                input: rupee,
+                inputLabel: { shrink: true },
+                htmlInput: { inputMode: 'decimal', autoComplete: 'off' },
+              }}
+            />
             <Stack direction="row" spacing={2}>
               <TextField
                 label="Tenure"

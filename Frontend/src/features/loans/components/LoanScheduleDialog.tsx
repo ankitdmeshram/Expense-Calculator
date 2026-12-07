@@ -42,7 +42,13 @@ export function LoanScheduleDialog({ loan, onClose }: LoanScheduleDialogProps) {
 
   const facts: [string, string][] = loan
     ? [
-        ['Borrowed', formatCurrency(loan.principal)],
+        ['Sanctioned', formatCurrency(loan.principal)],
+        ...(loan.undisbursed > 0
+          ? ([
+              ['Disbursed', formatCurrency(loan.amountLent)],
+              ['Yet to disburse', formatCurrency(loan.undisbursed)],
+            ] as [string, string][])
+          : []),
         ['Interest', `${rateLabel(loan.annualRate)} · ${tenureLabel(loan.tenureMonths)}`],
         ['EMI', formatCurrency(loan.emi)],
         ['Total interest', formatCurrency(loan.totalInterest)],

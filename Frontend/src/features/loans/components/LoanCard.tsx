@@ -57,7 +57,7 @@ function Fact({ label, value, sub, color }: { label: string; value: string; sub?
 export function LoanCard({ loan, today, onPay, onSchedule, onEdit, onUndo, onDelete }: LoanCardProps) {
   const due = dueInfo(loan.nextDueDate, today);
   const urgent = !loan.completed && due.tone !== 'later';
-  const repaid = pct(loan.principalPaid, loan.principal);
+  const repaid = pct(loan.principalPaid, loan.amountLent);
   const interestLeft = Math.round((loan.totalInterest - loan.interestPaid) * 100) / 100;
   const TypeIcon = LOAN_TYPES[loan.type].icon;
   const accent = loan.completed ? 'success.main' : due.tone === 'overdue' ? 'error.main' : undefined;
@@ -103,14 +103,14 @@ export function LoanCard({ loan, today, onPay, onSchedule, onEdit, onUndo, onDel
         <Stack direction="row" sx={{ alignItems: 'baseline', justifyContent: 'space-between', mt: 2, gap: 1 }}>
           <Box sx={{ minWidth: 0 }}>
             <Typography variant="h6" component="p" sx={{ fontWeight: 700, lineHeight: 1.2 }} noWrap>
-              {formatCurrency(loan.completed ? loan.principal : loan.outstanding)}
+              {formatCurrency(loan.completed ? loan.amountLent : loan.outstanding)}
             </Typography>
             <Typography variant="caption" color="text.secondary">
-              {loan.completed ? 'borrowed and repaid' : `outstanding of ${formatCurrency(loan.principal)}`}
+              {loan.completed ? 'borrowed and repaid' : `outstanding of ${formatCurrency(loan.amountLent)}`}
             </Typography>
           </Box>
           <Tooltip
-            title={`${formatCurrency(loan.principalPaid)} of the ${formatCurrency(loan.principal)} borrowed is repaid. Early EMIs are mostly interest, so this trails the EMI count.`}
+            title={`${formatCurrency(loan.principalPaid)} of the ${formatCurrency(loan.amountLent)} lent is repaid. Early EMIs are mostly interest, so this trails the EMI count.`}
           >
             <Typography variant="body2" sx={{ fontWeight: 600, cursor: 'help', flexShrink: 0 }}>
               {Math.floor(repaid)}% repaid

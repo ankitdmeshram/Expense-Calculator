@@ -94,7 +94,7 @@ function LoanRow({
 }: LoanActions & { loan: Loan; today: string }) {
   const due = dueInfo(loan.nextDueDate, today);
   const urgent = !loan.completed && due.tone !== 'later';
-  const repaid = pct(loan.principalPaid, loan.principal);
+  const repaid = pct(loan.principalPaid, loan.amountLent);
   const interestLeft = Math.round((loan.totalInterest - loan.interestPaid) * 100) / 100;
   const TypeIcon = LOAN_TYPES[loan.type].icon;
 
@@ -128,7 +128,7 @@ function LoanRow({
             {loan.instalmentsPaid} of {loan.instalments} EMIs
           </Typography>
           <Tooltip
-            title={`${formatCurrency(loan.principalPaid)} of the ${formatCurrency(loan.principal)} borrowed is repaid. Early EMIs are mostly interest, so this trails the EMI count.`}
+            title={`${formatCurrency(loan.principalPaid)} of the ${formatCurrency(loan.amountLent)} lent is repaid. Early EMIs are mostly interest, so this trails the EMI count.`}
           >
             <Typography variant="caption" sx={{ fontWeight: 600, cursor: 'help' }} noWrap>
               {Math.floor(repaid)}% repaid
@@ -148,7 +148,7 @@ function LoanRow({
             noWrap
             title={`${formatCurrency(loan.outstanding)} left`}
           >
-            {loan.completed ? `Repaid ${short(loan.principal)}` : `${short(loan.outstanding)} left`}
+            {loan.completed ? `Repaid ${short(loan.amountLent)}` : `${short(loan.outstanding)} left`}
           </Typography>
           {!loan.completed && interestLeft > 0 && (
             <Typography
@@ -200,7 +200,7 @@ function LoanRow({
           </Typography>
         </Typography>
         <Typography variant="caption" color="text.secondary" component="div" noWrap>
-          {loan.completed ? `of ${short(loan.principal)}` : `till ${monthYear(loan.endDate)}`}
+          {loan.completed ? `of ${short(loan.amountLent)}` : `till ${monthYear(loan.endDate)}`}
         </Typography>
       </Box>
 
