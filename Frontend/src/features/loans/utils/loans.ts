@@ -7,7 +7,7 @@ import HomeOutlined from '@mui/icons-material/HomeOutlined';
 import PersonOutline from '@mui/icons-material/PersonOutlineOutlined';
 import SchoolOutlined from '@mui/icons-material/SchoolOutlined';
 import { shiftBillingDate } from '@/shared/utils/dueDates';
-import type { LoanType } from '../types/loan.types';
+import type { Loan, LoanType } from '../types/loan.types';
 import { amortize, standing } from './amortization';
 
 export const LOAN_TYPES: Record<LoanType, { label: string; icon: SvgIconComponent }> = {
@@ -29,6 +29,10 @@ export function tenureLabel(months: number): string {
   if (!years) return part(rest, 'month');
   return rest ? `${part(years, 'year')} ${part(rest, 'month')}` : part(years, 'year');
 }
+
+/** What a loan costs each month: its EMI, or a flexi loan's next due (estimated). */
+export const monthlyPayment = (loan: Pick<Loan, 'emi' | 'flexi' | 'nextAmount'>) =>
+  loan.flexi ? (loan.nextAmount ?? 0) : loan.emi;
 
 /** "8.5%", or "No-cost" for 0%. */
 export const rateLabel = (rate: number) => (rate === 0 ? 'No-cost' : `${rate}%`);

@@ -78,7 +78,7 @@ export interface BalanceEntry {
 
 /** One line of an account's activity: an expense paid from it, or a transfer in or out of it. */
 export interface ActivityItem {
-  kind: 'expense' | 'income' | 'transfer_in' | 'transfer_out' | 'balance';
+  kind: 'expense' | 'income' | 'transfer_in' | 'transfer_out' | 'loan_withdrawal' | 'loan_repayment' | 'balance';
   /** The expense's, income's or transfer's id; for a balance entered, its date. */
   id: ID;
   date: ISODateString;

@@ -30,10 +30,14 @@ import { useEmiActions } from '../hooks/useEmiActions';
 import { useLoans } from '../hooks/useLoans';
 import { loanService } from '../services/loanService';
 import type { Loan } from '../types/loan.types';
+import { monthlyPayment } from '../utils/loans';
 import { DeleteLoanDialog } from './DeleteLoanDialog';
+import { FlexiMoveDialog, type FlexiMoveKind } from './FlexiMoveDialog';
+import { FlexiStatementDialog } from './FlexiStatementDialog';
 import { LoanFormDialog } from './LoanFormDialog';
 import { LoanCard } from './LoanCard';
 import { LoanTable } from './LoanTable';
+import { FlexiScheduleDialog } from './FlexiScheduleDialog';
 import { LoanScheduleDialog } from './LoanScheduleDialog';
 
 const pct = (part: number, whole: number) => (whole > 0 ? Math.min(100, Math.max(0, (part / whole) * 100)) : 0);
@@ -50,6 +54,8 @@ export function LoansView({ accountOptions }: LoansViewProps) {
   const [today] = useState(todayISO);
   const [editing, setEditing] = useState<Loan | 'new' | null>(null);
   const [viewing, setViewing] = useState<Loan | null>(null);
+  const [planning, setPlanning] = useState<Loan | null>(null);
+  const [moving, setMoving] = useState<{ loan: Loan; kind: FlexiMoveKind } | null>(null);
   const [toDelete, setToDelete] = useState<Loan | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -59,8 +65,9 @@ export function LoansView({ accountOptions }: LoansViewProps) {
   const active = data?.filter((l) => !l.completed) ?? [];
   const repaid = data?.filter((l) => l.completed) ?? [];
   const outstanding = active.reduce((sum, l) => sum + l.outstanding, 0);
-  const borrowed = active.reduce((sum, l) => sum + l.amountLent, 0);
-  const perMonth = active.reduce((sum, l) => sum + l.emi, 0);
+  // Flexi: what was taken out (not the whole limit), and the next due (not the full EMI).
+  const borrowed = active.reduce((sum, l) => sum + (l.flexi ? l.flexi.withdrawn : l.amountLent), 0);
+  const perMonth = active.reduce((sum, l) => sum + monthlyPayment(l), 0);
   const next = active[0]; // soonest EMI first
   const overdue = active.filter((l) => l.nextDueDate < today);
   const overdueTotal = overdue.reduce((sum, l) => sum + (l.nextAmount ?? l.emi), 0);
@@ -92,6 +99,9 @@ export function LoansView({ accountOptions }: LoansViewProps) {
     onEdit: setEditing,
     onUndo: actions.undo,
     onDelete: setToDelete,
+    onWithdraw: (loan: Loan) => setMoving({ loan, kind: 'withdrawal' }),
+    onRepay: (loan: Loan) => setMoving({ loan, kind: 'repayment' }),
+    onPlan: setPlanning,
   };
 
   // Desktop: one aligned table. Smaller screens: a card per loan.
@@ -112,6 +122,9 @@ export function LoansView({ accountOptions }: LoansViewProps) {
               onEdit={() => setEditing(loan)}
               onUndo={() => actions.undo(loan)}
               onDelete={() => setToDelete(loan)}
+              onWithdraw={() => loanActions.onWithdraw(loan)}
+              onRepay={() => loanActions.onRepay(loan)}
+              onPlan={() => setPlanning(loan)}
             />
           </Grid>
         ))}
@@ -248,7 +261,34 @@ export function LoansView({ accountOptions }: LoansViewProps) {
           refetch();
         }}
       />
-      <LoanScheduleDialog loan={viewing} onClose={() => setViewing(null)} />
+      <LoanScheduleDialog loan={viewing?.flexi ? null : viewing} onClose={() => setViewing(null)} />
+      <FlexiScheduleDialog loan={planning} onClose={() => setPlanning(null)} />
+      <FlexiStatementDialog
+        loan={viewing?.flexi ? viewing : null}
+        onClose={() => setViewing(null)}
+        onWithdraw={loanActions.onWithdraw}
+        onRepay={loanActions.onRepay}
+        onChanged={(updated) => {
+          setViewing(updated);
+          setNotice('Deleted');
+          refetch();
+        }}
+      />
+      <FlexiMoveDialog
+        target={moving}
+        accounts={accountOptions}
+        onClose={() => setMoving(null)}
+        onDone={(updated, kind, amount) => {
+          setMoving(null);
+          if (viewing?.id === updated.id) setViewing(updated);
+          setNotice(
+            kind === 'withdrawal'
+              ? `Withdrew ${formatCurrency(amount)} from “${updated.name}”`
+              : `Repaid ${formatCurrency(amount)} into “${updated.name}”`,
+          );
+          refetch();
+        }}
+      />
       <DeleteLoanDialog
         loan={toDelete}
         deleting={deleting}

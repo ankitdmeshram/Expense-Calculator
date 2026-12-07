@@ -131,7 +131,7 @@ export class KnexAccountRepository implements AccountRepository {
   }
 
   async flows(userId: string) {
-    const [expenses, incomes, transfers] = await Promise.all([
+    const [expenses, incomes, transfers, loanMoves] = await Promise.all([
       this.db('expenses')
         .where('user_id', userId)
         .whereNotNull('account_id')
@@ -155,6 +155,9 @@ export class KnexAccountRepository implements AccountRepository {
         .select<
           { from_account_id: string; to_account_id: string; transfer_date: Date; amount: string; created_at: Date }[]
         >('from_account_id', 'to_account_id', 'transfer_date', 'amount', 'created_at'),
+      this.loanMovements(userId).select<
+        { account_id: string; kind: string; movement_date: Date; amount: string; created_at: Date }[]
+      >('m.account_id', 'm.kind', 'm.movement_date', 'm.amount', 'm.created_at'),
     ]);
     const flows: Flow[] = [
       ...expenses.map((e) => ({
@@ -173,12 +176,30 @@ export class KnexAccountRepository implements AccountRepository {
         { accountId: t.from_account_id, date: isoDay(t.transfer_date), delta: -Number(t.amount), at: t.created_at },
         { accountId: t.to_account_id, date: isoDay(t.transfer_date), delta: Number(t.amount), at: t.created_at },
       ]),
+      // A loan withdrawal brings money into the account; a repayment takes it out.
+      ...loanMoves.map((m) => ({
+        accountId: m.account_id,
+        date: isoDay(m.movement_date),
+        delta: (m.kind === 'withdrawal' ? 1 : -1) * Number(m.amount),
+        at: m.created_at,
+      })),
     ];
     return flows.sort((a, b) => a.date.localeCompare(b.date));
   }
 
+  /** Withdrawals from and repayments into the user's flexi loans that moved one of their accounts. */
+  private loanMovements(userId: string, accountId?: string) {
+    const query = this.db('loan_movements as m')
+      .join('loans as l', 'l.id', 'm.loan_id')
+      .where('m.user_id', userId)
+      .whereIn('m.kind', ['withdrawal', 'repayment'])
+      .whereNotNull('m.account_id');
+    if (accountId) void query.where('m.account_id', accountId);
+    return query;
+  }
+
   async movementsOf(userId: string, accountId: string) {
-    const [expenses, incomes, transfers] = await Promise.all([
+    const [expenses, incomes, transfers, loanMoves] = await Promise.all([
       this.db('expenses as e')
         .join('categories as c', 'c.id', 'e.category_id')
         .where({ 'e.user_id': userId, 'e.account_id': accountId })
@@ -229,6 +250,17 @@ export class KnexAccountRepository implements AccountRepository {
           't.note',
           't.created_at',
         ),
+      this.loanMovements(userId, accountId).select<
+        {
+          id: string;
+          kind: 'withdrawal' | 'repayment';
+          amount: string;
+          movement_date: Date;
+          note: string | null;
+          loan_name: string;
+          created_at: Date;
+        }[]
+      >('m.id', 'm.kind', 'm.amount', 'm.movement_date', 'm.note', 'l.name as loan_name', 'm.created_at'),
     ]);
     const items: TimedFlowItem[] = [
       ...expenses.map((e) => ({
@@ -261,6 +293,15 @@ export class KnexAccountRepository implements AccountRepository {
           at: t.created_at,
         };
       }),
+      ...loanMoves.map((m) => ({
+        kind: m.kind === 'withdrawal' ? ('loan_withdrawal' as const) : ('loan_repayment' as const),
+        id: m.id,
+        date: isoDay(m.movement_date),
+        title: m.loan_name,
+        amount: Number(m.amount),
+        detail: m.note,
+        at: m.created_at,
+      })),
     ];
     return items.sort((a, b) => b.date.localeCompare(a.date) || b.at.getTime() - a.at.getTime());
   }

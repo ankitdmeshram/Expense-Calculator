@@ -78,15 +78,26 @@ export function EmiPayDialog({ loan, accounts = NO_ACCOUNTS, onClose, onPaid }: 
     }
   });
 
-  // How this EMI splits, from the schedule.
-  const row = loan ? loanSchedule(loan)[loan.instalmentsPaid] : undefined;
+  // How this EMI splits, from the schedule (a flexi due's split is estimated by the server).
+  const row = loan && !loan.flexi ? loanSchedule(loan)[loan.instalmentsPaid] : undefined;
+  const flexi = loan?.flexi;
 
   return (
     <Dialog open={!!loan} onClose={close} maxWidth="xs" fullWidth>
       <form onSubmit={onSubmit} noValidate>
-        <DialogTitle>Mark EMI paid</DialogTitle>
+        <DialogTitle>{flexi ? 'Mark due paid' : 'Mark EMI paid'}</DialogTitle>
         <DialogContent>
-          {loan && (
+          {loan && flexi && (
+            <DialogContentText sx={{ mb: 2 }}>
+              <strong>{loan.name}</strong>, due {loan.instalmentsPaid + 1} of {loan.instalments} on{' '}
+              {formatDate(loan.nextDueDate)}:{' '}
+              {loan.nextAmount
+                ? `about ${formatCurrency(flexi.nextInterest)} interest${flexi.nextPrincipal > 0 ? ` + ${formatCurrency(flexi.nextPrincipal)} principal` : ''}, on what you use today. Enter what your statement says; anything over the interest lowers what you owe.`
+                : 'nothing is due, as nothing is used. Mark it with 0 (no expense is recorded).'}{' '}
+              {loan.nextAmount ? `It’s recorded as an expense in ${loan.category.name}.` : ''}
+            </DialogContentText>
+          )}
+          {loan && !flexi && (
             <DialogContentText sx={{ mb: 2 }}>
               <strong>{loan.name}</strong>, EMI {loan.instalmentsPaid + 1} of {loan.instalments} due{' '}
               {formatDate(loan.nextDueDate)}

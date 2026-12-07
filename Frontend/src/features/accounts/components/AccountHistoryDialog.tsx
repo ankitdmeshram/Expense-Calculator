@@ -24,6 +24,7 @@ import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
+import AccountBalanceOutlined from '@mui/icons-material/AccountBalanceOutlined';
 import CallMadeOutlined from '@mui/icons-material/CallMadeOutlined';
 import CallReceivedOutlined from '@mui/icons-material/CallReceivedOutlined';
 import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
@@ -170,8 +171,8 @@ function Details({
             <Skeleton variant="rounded" height={200} />
           ) : activity.data.length === 0 ? (
             <Typography variant="body2" color="text.secondary" sx={{ py: 4, textAlign: 'center' }}>
-              Nothing yet. Pick this account under “Paid from” when you add an expense or “Received in” when you add income, or
-              move money to or from it: its balance then follows along between the balances you enter.
+              Nothing yet. Pick this account under “Paid from” when you add an expense or “Received in” when you add
+              income, or move money to or from it: its balance then follows along between the balances you enter.
             </Typography>
           ) : (
             <Stack divider={<Divider />}>
@@ -217,6 +218,8 @@ const ACTIVITY_ICON = {
   income: SavingsOutlined,
   transfer_in: CallReceivedOutlined,
   transfer_out: CallMadeOutlined,
+  loan_withdrawal: AccountBalanceOutlined,
+  loan_repayment: AccountBalanceOutlined,
   balance: FactCheckOutlined,
 } as const;
 
@@ -239,9 +242,17 @@ function ActivityRow({
 }) {
   const Icon = ACTIVITY_ICON[item.kind];
   const isBalance = item.kind === 'balance';
-  const moneyIn = item.kind === 'income' || item.kind === 'transfer_in';
+  const moneyIn = item.kind === 'income' || item.kind === 'transfer_in' || item.kind === 'loan_withdrawal';
   const title =
-    item.kind === 'transfer_out' ? `To ${item.title}` : item.kind === 'transfer_in' ? `From ${item.title}` : item.title;
+    item.kind === 'transfer_out'
+      ? `To ${item.title}`
+      : item.kind === 'transfer_in'
+        ? `From ${item.title}`
+        : item.kind === 'loan_withdrawal'
+          ? `Withdrawn from ${item.title}`
+          : item.kind === 'loan_repayment'
+            ? `Repaid to ${item.title}`
+            : item.title;
   const detail = item.kind === 'income' && item.detail ? capitalize(item.detail) : item.detail;
   // From the account's side: money in is +; on a card, spending raises what's owed (+) and money in lowers it.
   const sign = owed ? (moneyIn ? -1 : 1) : moneyIn ? 1 : -1;

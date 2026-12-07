@@ -114,11 +114,15 @@ src/
 | POST   | `/api/subscriptions/:id/skip` | Bearer | — | `subscription` (next bill, no expense) |
 | POST   | `/api/subscriptions/:id/undo` | Bearer | — | `{ subscription, removedExpense }`; 409 if nothing to undo |
 | GET    | `/api/loans`                  | Bearer | — | all yours: being repaid (soonest EMI first), then repaid; with `outstanding`, `instalmentsPaid`, `nextAmount`, `endDate`, interest totals |
-| POST   | `/api/loans`                  | Bearer | `{ name, type, principal, disbursedAmount?, annualRate, tenureMonths, emi?, categoryId, firstEmiDate, instalmentsPaid?, accountId?, note? }` | 201 `loan`; no `emi` = calculated; 422 if the EMI can't repay it in the tenure |
-| PUT    | `/api/loans/:id`              | Bearer | same as POST (all fields) | `loan`; moving the next EMI restarts undo history there |
+| POST   | `/api/loans`                  | Bearer | `{ name, type, kind?, principal, disbursedAmount?, annualRate, tenureMonths, interestOnlyMonths?, openingOutstanding?, emi?, categoryId, firstEmiDate, instalmentsPaid?, accountId?, note? }` | 201 `loan`; no `emi` = calculated; 422 if the EMI can't repay it in the tenure. `kind: 'flexi'`: `principal` is the limit (see below) |
+| PUT    | `/api/loans/:id`              | Bearer | same as POST (all fields) | `loan`; moving the next EMI restarts undo history there; `emi` → `flexi` allowed, not back (422) |
 | DELETE | `/api/loans/:id`              | Bearer | — | 204; its paid expenses stay |
 | POST   | `/api/loans/:id/pay`          | Bearer | `{ amount, paidOn, accountId?, note? }` (as for subscriptions) | 201 `{ loan, expense }`; 409 if repaid or already paid |
 | POST   | `/api/loans/:id/undo`         | Bearer | — | `{ loan, removedExpense }`; 409 if nothing to undo |
+| GET    | `/api/loans/:id/movements`    | Bearer | — | flexi statement, newest first, each with `usedAfter`; 409 for an EMI loan |
+| POST   | `/api/loans/:id/withdraw`     | Bearer | `{ amount, date, accountId?, note? }` | 201 `loan`; 422 if more than available that day |
+| POST   | `/api/loans/:id/repay`        | Bearer | same | 201 `loan`; 422 if more than owed |
+| DELETE | `/api/loans/:id/movements/:movementId` | Bearer | — | `loan`; withdrawals/repayments only; 409 if later repayments would exceed what was owed |
 | GET    | `/api/accounts`               | Bearer | `?today=YYYY-MM-DD` | all yours with `kind`, latest `balance`/`balanceDate` and the one before, `liveBalance` and `since` (money in/out after the latest balance); open (assets, then liabilities), archived last |
 | POST   | `/api/accounts`               | Bearer | `{ name, type, institution?, includeInNetWorth?, note?, balance, balanceDate }` | 201 `account`; 409 if the name is taken |
 | GET    | `/api/accounts/net-worth`     | Bearer | `?months=12&today=YYYY-MM-DD` | `{ date, assets, liabilities, netWorth, loans, history[] }` (month ends, last = today) |
@@ -172,13 +176,25 @@ transaction, linked by `expenses.loan_id` + `due_date` (unique). A loan is repai
 Optional `disbursed_amount` is the part of the sanctioned `principal` paid out so far; when set, the schedule, EMI and
 interest are worked out on it (`amountLent`), and `undisbursed` = principal − disbursed.
 
+**Flexi loans** (`kind = 'flexi'`, arithmetic in `flexi.ts`, mirrored in the frontend): `principal` is a limit to
+withdraw from and repay into at any time. What is owed is a ledger, `loan_movements`: `opening` (owed when tracking
+started, dated the start of the current due period), `withdrawal` (into an account), `repayment` (from one; not an
+expense) and `principal` (the part of a due paid beyond its interest, dated and keyed by its due date so undo removes
+it). Each due = interest on each day's closing outstanding since the previous due (rate ÷ days in the year, 366
+in a leap year; rounded to the rupee). The first `interest_only_months` dues are interest only (hybrid); after that a
+fixed EMI repays what is owed by the last due (worked out on what was owed when that phase began, and again after any
+withdrawal or repayment), and the due's principal = EMI − interest. The limit stays whole through the interest-only
+months, then falls with each due by the same share of the limit as the principal paid is of what was owed, and is 0
+after the last due. This matches the lender's repayment schedule (Bajaj Finance RPS) to the rupee. "Mark paid"
+records the whole amount as an expense, as for EMI loans; 0 is allowed when nothing is due (no expense). Withdrawals and repayments are account flows; net worth uses the ledger for past days.
+
 **Accounts** (`modules/accounts/`): what the user owns (bank, cash, wallet, deposits, retirement, investments, gold,
 property, money lent) and owes (credit cards, money borrowed). Balances are **snapshots**, not a ledger:
 `account_balances` keeps one balance per account per day, and the latest is the current one. A liability stores what
 is owed as a positive number; its type says which side it is on. Net worth (`netWorth.ts`) on any day = latest
 balance on or before it of every counted account (not archived by then) − liabilities − what is owed on loans. Loans
 come from the loans module: today their `outstanding`, earlier days estimated from the schedule (EMIs due by then,
-never more than are paid now).
+never more than are paid now); a flexi loan's from its movements.
 
 **Flows** (expenses and incomes with an `account_id`, and `transfers`) move balances between snapshots. Live balance on day D =
 the latest balance on or before D + every flow after that balance and up to D. A flow dated the same day as a balance

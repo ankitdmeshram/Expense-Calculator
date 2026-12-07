@@ -9,6 +9,9 @@ import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
 import EditOutlined from '@mui/icons-material/EditOutlined';
 import MoreVert from '@mui/icons-material/MoreVert';
 import TableRowsOutlined from '@mui/icons-material/TableRowsOutlined';
+import CallMadeOutlined from '@mui/icons-material/CallMadeOutlined';
+import CallReceivedOutlined from '@mui/icons-material/CallReceivedOutlined';
+import ReceiptLongOutlined from '@mui/icons-material/ReceiptLongOutlined';
 import UndoOutlined from '@mui/icons-material/UndoOutlined';
 import type { Loan } from '../types/loan.types';
 
@@ -18,10 +21,16 @@ interface LoanMenuProps {
   onEdit: () => void;
   onUndo: () => void;
   onDelete: () => void;
+  /** Flexi loans. */
+  onWithdraw?: () => void;
+  onRepay?: () => void;
+  /** Flexi loans: the repayment schedule (onSchedule opens the statement). */
+  onPlan?: () => void;
 }
 
 /** The ⋮ menu on a loan. */
-export function LoanMenu({ loan, onSchedule, onEdit, onUndo, onDelete }: LoanMenuProps) {
+export function LoanMenu({ loan, onSchedule, onEdit, onUndo, onDelete, onWithdraw, onRepay, onPlan }: LoanMenuProps) {
+  const flexi = loan.flexi;
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const pick = (action: () => void) => () => {
     setAnchor(null);
@@ -49,9 +58,23 @@ export function LoanMenu({ loan, onSchedule, onEdit, onUndo, onDelete }: LoanMen
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
       >
-        {item('Repayment schedule', <TableRowsOutlined fontSize="small" />, onSchedule)}
+        {flexi &&
+          !loan.completed &&
+          onWithdraw &&
+          flexi.available > 0 &&
+          item('Withdraw', <CallMadeOutlined fontSize="small" />, onWithdraw)}
+        {flexi &&
+          !loan.completed &&
+          onRepay &&
+          flexi.used > 0 &&
+          item('Repay', <CallReceivedOutlined fontSize="small" />, onRepay)}
+        {flexi
+          ? item('Statement', <ReceiptLongOutlined fontSize="small" />, onSchedule)
+          : item('Repayment schedule', <TableRowsOutlined fontSize="small" />, onSchedule)}
+        {flexi && onPlan && item('Repayment schedule', <TableRowsOutlined fontSize="small" />, onPlan)}
         {item('Edit', <EditOutlined fontSize="small" />, onEdit)}
-        {canUndo && item('Undo last EMI paid', <UndoOutlined fontSize="small" />, onUndo)}
+        {canUndo &&
+          item(flexi ? 'Undo last due paid' : 'Undo last EMI paid', <UndoOutlined fontSize="small" />, onUndo)}
         <Divider />
         {item('Delete', <DeleteOutlined fontSize="small" />, onDelete, 'error.main')}
       </Menu>

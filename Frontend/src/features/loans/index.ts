@@ -6,4 +6,5 @@
 export { LoansView } from './components/LoansView';
 export { useEmiActions } from './hooks/useEmiActions';
 export { useLoans } from './hooks/useLoans';
+export { monthlyPayment } from './utils/loans';
 export type { Loan, LoanType } from './types/loan.types';

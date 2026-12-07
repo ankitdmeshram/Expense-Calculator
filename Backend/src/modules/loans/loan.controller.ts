@@ -1,6 +1,12 @@
 import type { Request, Response } from 'express';
 import { parseOrThrow } from '../../shared/validation/parse.js';
-import { loanIdParamsSchema, type LoanDto, type LoanPayDto } from './loan.schemas.js';
+import {
+  loanIdParamsSchema,
+  loanMovementParamsSchema,
+  type LoanDto,
+  type LoanMovementDto,
+  type LoanPayDto,
+} from './loan.schemas.js';
 import type { LoanService } from './loan.service.js';
 
 type WithId<Body> = Request<Record<string, string>, unknown, Body>;
@@ -33,5 +39,22 @@ export class LoanController {
 
   undo = async (req: WithId<unknown>, res: Response) => {
     res.json(await this.loans.undo(req.auth!.userId, idOf(req)));
+  };
+
+  movements = async (req: WithId<unknown>, res: Response) => {
+    res.json(await this.loans.movements(req.auth!.userId, idOf(req)));
+  };
+
+  withdraw = async (req: WithId<LoanMovementDto>, res: Response) => {
+    res.status(201).json(await this.loans.move(req.auth!.userId, idOf(req), 'withdrawal', req.body));
+  };
+
+  repay = async (req: WithId<LoanMovementDto>, res: Response) => {
+    res.status(201).json(await this.loans.move(req.auth!.userId, idOf(req), 'repayment', req.body));
+  };
+
+  deleteMovement = async (req: WithId<unknown>, res: Response) => {
+    const { id, movementId } = parseOrThrow(loanMovementParamsSchema, req.params);
+    res.json(await this.loans.deleteMovement(req.auth!.userId, id, movementId));
   };
 }

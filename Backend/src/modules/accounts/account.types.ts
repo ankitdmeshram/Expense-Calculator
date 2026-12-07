@@ -98,15 +98,15 @@ export type BalanceWithExpected = BalanceEntry & {
 
 /** A movement of money in one account, as recorded: an expense paid from it, income into it, a transfer. */
 export interface FlowItem {
-  kind: 'expense' | 'income' | 'transfer_in' | 'transfer_out';
+  kind: 'expense' | 'income' | 'transfer_in' | 'transfer_out' | 'loan_withdrawal' | 'loan_repayment';
   /** The expense's, income's or transfer's id. */
   id: string;
   /** 'YYYY-MM-DD' */
   date: string;
-  /** The expense's or income's title, or the other account's name. */
+  /** The expense's or income's title, the other account's name, or the loan's name. */
   title: string;
   amount: number;
-  /** Expense: its category's name. Income: its source. Transfer: its note. */
+  /** Expense: its category's name. Income: its source. Transfer, loan withdrawal/repayment: its note. */
   detail: string | null;
 }
 

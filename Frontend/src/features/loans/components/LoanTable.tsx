@@ -45,6 +45,10 @@ export interface LoanActions {
   onEdit: (loan: Loan) => void;
   onUndo: (loan: Loan) => void;
   onDelete: (loan: Loan) => void;
+  onWithdraw: (loan: Loan) => void;
+  onRepay: (loan: Loan) => void;
+  /** Flexi loans: the repayment schedule. */
+  onPlan: (loan: Loan) => void;
 }
 
 interface LoanTableProps extends LoanActions {
@@ -69,9 +73,9 @@ export function LoanTable({ loans, today, ...actions }: LoanTableProps) {
         }}
       >
         <Box>Loan</Box>
-        <Box>Repaid</Box>
-        <Box>Next EMI</Box>
-        <Box sx={{ textAlign: 'right' }}>EMI</Box>
+        <Box>Progress</Box>
+        <Box>Next due</Box>
+        <Box sx={{ textAlign: 'right' }}>Per month</Box>
         <Box />
       </Box>
       <Stack divider={<Divider />}>
@@ -91,7 +95,11 @@ function LoanRow({
   onEdit,
   onUndo,
   onDelete,
+  onWithdraw,
+  onRepay,
+  onPlan,
 }: LoanActions & { loan: Loan; today: string }) {
+  const flexi = loan.flexi;
   const due = dueInfo(loan.nextDueDate, today);
   const urgent = !loan.completed && due.tone !== 'later';
   const repaid = pct(loan.principalPaid, loan.amountLent);
@@ -103,7 +111,7 @@ function LoanRow({
       {/* Loan */}
       <ButtonBase
         onClick={() => onSchedule(loan)}
-        aria-label={`Repayment schedule of ${loan.name}`}
+        aria-label={`${flexi ? 'Statement' : 'Repayment schedule'} of ${loan.name}`}
         sx={{ justifyContent: 'flex-start', textAlign: 'left', borderRadius: 1, minWidth: 0 }}
       >
         <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', minWidth: 0 }}>
@@ -115,54 +123,82 @@ function LoanRow({
               {loan.name}
             </Typography>
             <Typography variant="body2" color="text.secondary" noWrap>
-              {LOAN_TYPES[loan.type].label} · {rateLabel(loan.annualRate)}
-              {loan.account && ` · from ${loan.account.name}`}
+              {flexi ? 'Flexi' : LOAN_TYPES[loan.type].label} · {rateLabel(loan.annualRate)}
+              {loan.account && ` · ${flexi ? '' : 'from '}${loan.account.name}`}
             </Typography>
           </Box>
         </Stack>
       </ButtonBase>
 
-      {/* Repaid: extra room on the right so the bar doesn't run into the next column. */}
-      <Box sx={{ minWidth: 0, pr: { xs: 2, xl: 5 } }}>
-        <Stack direction="row" sx={{ justifyContent: 'space-between', gap: 1 }}>
-          <Typography variant="caption" color="text.secondary" noWrap>
-            {loan.instalmentsPaid} of {loan.instalments} EMIs
-          </Typography>
-          <Tooltip
-            title={`${formatCurrency(loan.principalPaid)} of the ${formatCurrency(loan.amountLent)} lent is repaid. Early EMIs are mostly interest, so this trails the EMI count.`}
-          >
-            <Typography variant="caption" sx={{ fontWeight: 600, cursor: 'help' }} noWrap>
-              {Math.floor(repaid)}% repaid
+      {/* Progress: extra room on the right so the bar doesn't run into the next column. */}
+      {flexi ? (
+        <Box sx={{ minWidth: 0, pr: { xs: 2, xl: 5 } }}>
+          <Stack direction="row" sx={{ justifyContent: 'space-between', gap: 1 }}>
+            <Typography variant="caption" color="text.secondary" noWrap>
+              {short(flexi.used)} used
             </Typography>
-          </Tooltip>
-        </Stack>
-        <LinearProgress
-          variant="determinate"
-          value={repaid}
-          color={loan.completed ? 'success' : 'primary'}
-          sx={{ height: 6, borderRadius: 3, my: 0.5 }}
-        />
-        <Stack direction="row" sx={{ justifyContent: 'space-between', gap: 1 }}>
+            <Typography variant="caption" sx={{ fontWeight: 600, color: 'success.main' }} noWrap>
+              {short(flexi.available)} free
+            </Typography>
+          </Stack>
+          <LinearProgress
+            variant="determinate"
+            value={pct(flexi.used, flexi.limit || loan.principal)}
+            sx={{ height: 6, borderRadius: 3, my: 0.5 }}
+          />
           <Typography
             variant="caption"
             color="text.secondary"
+            component="div"
             noWrap
-            title={`${formatCurrency(loan.outstanding)} left`}
+            title={`Limit now ${formatCurrency(flexi.limit)}; after the next due ${formatCurrency(flexi.nextLimit)}`}
           >
-            {loan.completed ? `Repaid ${short(loan.amountLent)}` : `${short(loan.outstanding)} left`}
+            Limit {short(flexi.limit)}
+            {!loan.completed && flexi.nextLimit < flexi.limit && ` → ${short(flexi.nextLimit)} next`}
           </Typography>
-          {!loan.completed && interestLeft > 0 && (
+        </Box>
+      ) : (
+        <Box sx={{ minWidth: 0, pr: { xs: 2, xl: 5 } }}>
+          <Stack direction="row" sx={{ justifyContent: 'space-between', gap: 1 }}>
+            <Typography variant="caption" color="text.secondary" noWrap>
+              {loan.instalmentsPaid} of {loan.instalments} EMIs
+            </Typography>
+            <Tooltip
+              title={`${formatCurrency(loan.principalPaid)} of the ${formatCurrency(loan.amountLent)} lent is repaid. Early EMIs are mostly interest, so this trails the EMI count.`}
+            >
+              <Typography variant="caption" sx={{ fontWeight: 600, cursor: 'help' }} noWrap>
+                {Math.floor(repaid)}% repaid
+              </Typography>
+            </Tooltip>
+          </Stack>
+          <LinearProgress
+            variant="determinate"
+            value={repaid}
+            color={loan.completed ? 'success' : 'primary'}
+            sx={{ height: 6, borderRadius: 3, my: 0.5 }}
+          />
+          <Stack direction="row" sx={{ justifyContent: 'space-between', gap: 1 }}>
             <Typography
               variant="caption"
               color="text.secondary"
               noWrap
-              title={`${formatCurrency(interestLeft)} of interest still to pay`}
+              title={`${formatCurrency(loan.outstanding)} left`}
             >
-              + {short(interestLeft)} interest
+              {loan.completed ? `Repaid ${short(loan.amountLent)}` : `${short(loan.outstanding)} left`}
             </Typography>
-          )}
-        </Stack>
-      </Box>
+            {!loan.completed && interestLeft > 0 && (
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                noWrap
+                title={`${formatCurrency(interestLeft)} of interest still to pay`}
+              >
+                + {short(interestLeft)} interest
+              </Typography>
+            )}
+          </Stack>
+        </Box>
+      )}
 
       {/* Next EMI */}
       <Box sx={{ minWidth: 0 }}>
@@ -192,18 +228,33 @@ function LoanRow({
         )}
       </Box>
 
-      {/* EMI */}
-      <Box sx={{ textAlign: 'right', minWidth: 0, opacity: loan.completed ? 0.6 : 1 }}>
-        <Typography sx={{ fontWeight: 600, whiteSpace: 'nowrap' }}>
-          {formatCurrency(loan.nextAmount ?? loan.emi)}
-          <Typography component="span" variant="body2" color="text.secondary">
-            /mo
+      {/* EMI (flexi: the next due, estimated) */}
+      {flexi ? (
+        <Box sx={{ textAlign: 'right', minWidth: 0, opacity: loan.completed ? 0.6 : 1 }}>
+          <Typography sx={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{formatCurrency(loan.nextAmount ?? 0)}</Typography>
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            component="div"
+            noWrap
+            title={`${formatCurrency(flexi.nextInterest)} interest + ${formatCurrency(flexi.nextPrincipal)} principal, on what is used today`}
+          >
+            {flexi.nextPrincipal > 0 ? 'est., with principal' : 'est., interest only'}
           </Typography>
-        </Typography>
-        <Typography variant="caption" color="text.secondary" component="div" noWrap>
-          {loan.completed ? `of ${short(loan.amountLent)}` : `till ${monthYear(loan.endDate)}`}
-        </Typography>
-      </Box>
+        </Box>
+      ) : (
+        <Box sx={{ textAlign: 'right', minWidth: 0, opacity: loan.completed ? 0.6 : 1 }}>
+          <Typography sx={{ fontWeight: 600, whiteSpace: 'nowrap' }}>
+            {formatCurrency(loan.nextAmount ?? loan.emi)}
+            <Typography component="span" variant="body2" color="text.secondary">
+              /mo
+            </Typography>
+          </Typography>
+          <Typography variant="caption" color="text.secondary" component="div" noWrap>
+            {loan.completed ? `of ${short(loan.amountLent)}` : `till ${monthYear(loan.endDate)}`}
+          </Typography>
+        </Box>
+      )}
 
       {/* Actions */}
       <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', justifyContent: 'flex-end' }}>
@@ -225,6 +276,9 @@ function LoanRow({
           onEdit={() => onEdit(loan)}
           onUndo={() => onUndo(loan)}
           onDelete={() => onDelete(loan)}
+          onWithdraw={() => onWithdraw(loan)}
+          onRepay={() => onRepay(loan)}
+          onPlan={() => onPlan(loan)}
         />
       </Stack>
     </Box>

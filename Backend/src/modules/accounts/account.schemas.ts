@@ -123,7 +123,7 @@ export const balanceEntrySchema = z
 
 export const activityItemSchema = z
   .object({
-    kind: z.enum(['expense', 'income', 'transfer_in', 'transfer_out', 'balance']),
+    kind: z.enum(['expense', 'income', 'transfer_in', 'transfer_out', 'loan_withdrawal', 'loan_repayment', 'balance']),
     id: z.string().meta({ description: 'The expense’s, income’s or transfer’s id; for a balance entered, its date' }),
     date: z.iso.date(),
     title: z.string().meta({ description: 'The expense’s or income’s title, or the other account’s name' }),

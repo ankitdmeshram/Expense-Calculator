@@ -38,8 +38,8 @@ export function useEmiActions(
       setNotice({
         severity: 'success',
         message: removedExpense
-          ? `Undone: the last EMI of “${loan.name}” is unpaid again and its expense was removed`
-          : `Undone: “${loan.name}” is back to its earlier EMI`,
+          ? `Undone: the last ${loan.flexi ? 'due' : 'EMI'} of “${loan.name}” is unpaid again and its expense was removed`
+          : `Undone: “${loan.name}” is back to its earlier ${loan.flexi ? 'due' : 'EMI'}`,
       });
     } catch (error) {
       setNotice({ severity: 'error', message: getErrorMessage(error) });
@@ -58,8 +58,8 @@ export function useEmiActions(
           setNotice({
             severity: 'success',
             message: loan.completed
-              ? `Last EMI paid: “${loan.name}” is fully repaid`
-              : `EMI ${loan.instalmentsPaid} of ${loan.instalments} paid for “${loan.name}”`,
+              ? `Last ${loan.flexi ? 'due' : 'EMI'} paid: “${loan.name}” is ${loan.flexi ? 'done' : 'fully repaid'}`
+              : `${loan.flexi ? 'Due' : 'EMI'} ${loan.instalmentsPaid} of ${loan.instalments} paid for “${loan.name}”`,
             undoFor: loan,
           });
         }}

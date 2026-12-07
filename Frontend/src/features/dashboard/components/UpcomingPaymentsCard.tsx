@@ -11,7 +11,7 @@ import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { CategoryAvatar, type CategoryRef } from '@/features/categories';
-import { useEmiActions, useLoans } from '@/features/loans';
+import { monthlyPayment, useEmiActions, useLoans } from '@/features/loans';
 import { useBillActions, useSubscriptions } from '@/features/subscriptions';
 import type { AccountOption } from '@/shared/components/AccountSelect';
 import { todayISO } from '@/shared/utils/dates';
@@ -91,7 +91,7 @@ export function UpcomingPaymentsCard({
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.name.localeCompare(b.name));
 
   const subsPerMonth = activeSubs.reduce((sum, s) => sum + s.monthlyCost, 0);
-  const emiPerMonth = activeLoans.reduce((sum, l) => sum + l.emi, 0);
+  const emiPerMonth = activeLoans.reduce((sum, l) => sum + monthlyPayment(l), 0);
 
   const loaded = subscriptions.data && loans.data;
   const error = subscriptions.error ?? loans.error;

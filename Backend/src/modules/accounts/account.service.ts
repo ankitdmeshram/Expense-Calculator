@@ -1,5 +1,6 @@
 import { isDuplicateKeyError } from '../../db/errors.js';
 import { AppError } from '../../shared/errors/AppError.js';
+import { usedOn } from '../loans/flexi.js';
 import type { LoanRepository } from '../loans/loan.repository.js';
 import { toPublicLoan } from '../loans/loan.service.js';
 import type { AccountRepository } from './account.repository.js';
@@ -184,12 +185,14 @@ export class AccountService {
       this.accounts.flows(userId),
       this.loans.list(userId),
     ]);
-    const loans = loanEntities.map(toPublicLoan);
-    // Today: what each loan says is owed now. Earlier days: worked out from its schedule.
-    const loanOwed = (date: string) =>
-      round(
-        loans.reduce((sum, l) => sum + (date === today ? (l.completed ? 0 : l.outstanding) : loanOwedOn(l, date)), 0),
-      );
+    const loans = loanEntities.map((entity) => ({ entity, loan: toPublicLoan(entity, today) }));
+    // Today: what each loan says is owed now. Earlier days: a flexi loan's from its movements (exact), an EMI
+    // loan's from its schedule.
+    const owedOn = ({ entity, loan }: (typeof loans)[number], date: string) => {
+      if (entity.kind === 'flexi') return date === today ? loan.outstanding : usedOn(entity.movements, date);
+      return date === today ? (loan.completed ? 0 : loan.outstanding) : loanOwedOn(loan, date);
+    };
+    const loanOwed = (date: string) => round(loans.reduce((sum, l) => sum + owedOn(l, date), 0));
     const counted = new Set(accounts.filter((a) => a.includeInNetWorth).map((a) => a.id));
     const first = balances.filter((b) => counted.has(b.accountId)).at(-1)?.asOf ?? null;
     const history = historyDates(today, months, first).map((date) =>

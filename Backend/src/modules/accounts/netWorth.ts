@@ -56,7 +56,8 @@ export function timeline(type: AccountType, items: TimedFlowItem[], balances: Ba
     const entry = balances[balanceIndex];
     if (flow && (!entry || !isAfter(flow.date, flow.at, entry))) {
       const item = untimed(flow);
-      const delta = item.kind === 'income' || item.kind === 'transfer_in' ? item.amount : -item.amount;
+      const moneyIn = item.kind === 'income' || item.kind === 'transfer_in' || item.kind === 'loan_withdrawal';
+      const delta = moneyIn ? item.amount : -item.amount;
       running = running === null ? null : round(running + sign * delta);
       events.push({ ...item, balanceAfter: running });
       flowIndex--;

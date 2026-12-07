@@ -13,6 +13,8 @@ import ListItemIcon from '@mui/material/ListItemIcon';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
@@ -28,6 +30,7 @@ import { loanFormSchema, type LoanFormInput, type LoanFormValues } from '../sche
 import { loanService } from '../services/loanService';
 import type { Loan } from '../types/loan.types';
 import { emiFor } from '../utils/amortization';
+import { dueOf, emiOf } from '../utils/flexi';
 import { LOAN_TYPE_KEYS, LOAN_TYPES, monthYear, previewLoan, tenureLabel } from '../utils/loans';
 
 /** Built-in "Loan EMI" category: the default for new loans. */
@@ -43,10 +46,14 @@ const toFormValues = (loan?: Loan | null): LoanFormInput =>
     ? {
         name: loan.name,
         type: loan.type,
+        kind: loan.kind,
         principal: money(loan.principal),
         disbursedAmount: loan.disbursedAmount === null ? '' : money(loan.disbursedAmount),
         annualRate: String(loan.annualRate),
         tenureMonths: String(loan.tenureMonths),
+        interestOnlyMonths: String(loan.interestOnlyMonths),
+        // A regular loan turned flexi starts from what it still owes.
+        openingOutstanding: money(loan.flexi ? loan.flexi.opening : loan.outstanding),
         emi: money(loan.emi),
         categoryId: loan.category.id,
         firstEmiDate: loan.firstEmiDate,
@@ -57,10 +64,13 @@ const toFormValues = (loan?: Loan | null): LoanFormInput =>
     : {
         name: '',
         type: 'home',
+        kind: 'emi',
         principal: '',
         disbursedAmount: '',
         annualRate: '',
         tenureMonths: '',
+        interestOnlyMonths: '0',
+        openingOutstanding: '',
         emi: '',
         categoryId: DEFAULT_CATEGORY_ID,
         firstEmiDate: todayISO(),
@@ -133,10 +143,23 @@ export function LoanFormDialog({
   }, [categories, loan]);
 
   // Live numbers for the EMI hint and the preview.
-  const [principalText, rateText, tenureText, emiText, firstEmiDate, paidText, disbursedText] = useWatch({
-    control,
-    name: ['principal', 'annualRate', 'tenureMonths', 'emi', 'firstEmiDate', 'instalmentsPaid', 'disbursedAmount'],
-  });
+  const [principalText, rateText, tenureText, emiText, firstEmiDate, paidText, disbursedText, kind, iomText, openText] =
+    useWatch({
+      control,
+      name: [
+        'principal',
+        'annualRate',
+        'tenureMonths',
+        'emi',
+        'firstEmiDate',
+        'instalmentsPaid',
+        'disbursedAmount',
+        'kind',
+        'interestOnlyMonths',
+        'openingOutstanding',
+      ],
+    });
+  const flexi = kind === 'flexi';
   const principal = num(principalText);
   const disbursed = num(disbursedText);
   // EMIs are on what has been paid out: the disbursed amount when it's given (and valid), else the sanction.
@@ -162,6 +185,35 @@ export function LoanFormDialog({
     preview && validDate && paid < preview.instalments
       ? shiftBillingDate(firstEmiDate, paid, Number(firstEmiDate.slice(8)))
       : null;
+
+  // Flexi: the EMI the limit comes down by, and the next due on what is owed now.
+  const iom = num(iomText, 480) ?? 0;
+  const opening = num(openText) ?? 0;
+  const flexiPreview = (() => {
+    if (!flexi || !principal || rate === null || !validTenure || iom >= validTenure || !validDate) return null;
+    const emiDay = Number(firstEmiDate.slice(8));
+    const terms = {
+      principal,
+      annualRate: rate,
+      tenureMonths: validTenure,
+      interestOnlyMonths: iom,
+      firstEmiDate,
+      emiDay,
+    };
+    const k = Math.min(paid, validTenure - 1);
+    const next = shiftBillingDate(firstEmiDate, k, emiDay);
+    const start = shiftBillingDate(next, -1, emiDay);
+    const moves = [{ kind: 'opening' as const, amount: Math.min(opening, principal), date: start }];
+    const due = dueOf(terms, moves, k);
+    return {
+      emi: emiOf(terms, moves, Math.max(k, iom)),
+      interestOnlyLeft: k < iom,
+      due,
+      next,
+      dropsFrom: shiftBillingDate(firstEmiDate, iom, emiDay),
+      end: shiftBillingDate(firstEmiDate, validTenure - 1, emiDay),
+    };
+  })();
 
   const close = () => {
     if (isSubmitting) return;
@@ -192,6 +244,18 @@ export function LoanFormDialog({
 
   const rupee = { startAdornment: <InputAdornment position="start">{currencySymbol()}</InputAdornment> };
 
+  const firstDateField = (
+    <TextField
+      label={flexi ? 'First due date' : 'First EMI date'}
+      type="date"
+      {...register('firstEmiDate')}
+      error={!!errors.firstEmiDate}
+      helperText={errors.firstEmiDate?.message ?? `${flexi ? 'Dues' : 'EMIs'} fall on this day each month`}
+      sx={{ flex: 1 }}
+      slotProps={{ inputLabel: { shrink: true } }}
+    />
+  );
+
   return (
     <Dialog open={open} onClose={close} fullScreen={fullScreen} maxWidth="sm" fullWidth>
       <form onSubmit={onSubmit} noValidate>
@@ -199,6 +263,35 @@ export function LoanFormDialog({
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 1 }}>
             {serverError && <Alert severity="error">{serverError}</Alert>}
+            <Controller
+              name="kind"
+              control={control}
+              render={({ field }) => (
+                <Box>
+                  <ToggleButtonGroup
+                    exclusive
+                    fullWidth
+                    size="small"
+                    color="primary"
+                    value={field.value}
+                    onChange={(_e, value: LoanFormInput['kind'] | null) => value && field.onChange(value)}
+                    aria-label="How it’s repaid"
+                  >
+                    <ToggleButton value="emi" disabled={loan?.kind === 'flexi'}>
+                      Regular EMIs
+                    </ToggleButton>
+                    <ToggleButton value="flexi">Flexi</ToggleButton>
+                  </ToggleButtonGroup>
+                  <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 0.75, mx: 1.75 }}>
+                    {flexi
+                      ? loan?.kind === 'emi'
+                        ? 'Turning it flexi: what it still owes becomes the amount used. It can’t be turned back.'
+                        : 'A limit you withdraw from and repay into any time; interest only on what you use.'
+                      : 'A fixed EMI every month until it’s repaid.'}
+                  </Typography>
+                </Box>
+              )}
+            />
             <TextField
               label="Name"
               placeholder="e.g. HDFC home loan, iPhone EMI"
@@ -257,7 +350,7 @@ export function LoanFormDialog({
             </Stack>
             <Stack direction="row" spacing={2}>
               <TextField
-                label="Sanctioned amount"
+                label={flexi ? 'Sanctioned limit' : 'Sanctioned amount'}
                 placeholder="0"
                 {...register('principal')}
                 error={!!errors.principal}
@@ -270,7 +363,7 @@ export function LoanFormDialog({
                 placeholder="8.5"
                 {...register('annualRate')}
                 error={!!errors.annualRate}
-                helperText={errors.annualRate?.message ?? 'Per year, fixed'}
+                helperText={errors.annualRate?.message ?? (flexi ? 'Per year, on what you use' : 'Per year, fixed')}
                 sx={{ flex: 2 }}
                 slotProps={{
                   input: { endAdornment: <InputAdornment position="end">%</InputAdornment> },
@@ -278,23 +371,41 @@ export function LoanFormDialog({
                 }}
               />
             </Stack>
-            <TextField
-              label="Amount disbursed (optional)"
-              placeholder={principal ? money(principal) : 'Same as sanctioned'}
-              {...register('disbursedAmount')}
-              error={!!errors.disbursedAmount}
-              helperText={
-                errors.disbursedAmount?.message ??
-                (undisbursed > 0
-                  ? `${formatCurrency(undisbursed)} yet to be disbursed. EMI and interest are on ${formatCurrency(lent!)}.`
-                  : 'If the bank has paid out only part so far. EMI and interest are worked out on it.')
-              }
-              slotProps={{
-                input: rupee,
-                inputLabel: { shrink: true },
-                htmlInput: { inputMode: 'decimal', autoComplete: 'off' },
-              }}
-            />
+            {flexi ? (
+              <TextField
+                label="Owed after the last due"
+                placeholder="0"
+                {...register('openingOutstanding')}
+                error={!!errors.openingOutstanding}
+                helperText={
+                  errors.openingOutstanding?.message ??
+                  'The closing principal on your statement after the last due you paid (none paid yet: what you owed a month before the first due). Add withdrawals and repayments since then with Withdraw / Repay.'
+                }
+                slotProps={{
+                  input: rupee,
+                  inputLabel: { shrink: true },
+                  htmlInput: { inputMode: 'decimal', autoComplete: 'off' },
+                }}
+              />
+            ) : (
+              <TextField
+                label="Amount disbursed (optional)"
+                placeholder={principal ? money(principal) : 'Same as sanctioned'}
+                {...register('disbursedAmount')}
+                error={!!errors.disbursedAmount}
+                helperText={
+                  errors.disbursedAmount?.message ??
+                  (undisbursed > 0
+                    ? `${formatCurrency(undisbursed)} yet to be disbursed. EMI and interest are on ${formatCurrency(lent!)}.`
+                    : 'If the bank has paid out only part so far. EMI and interest are worked out on it.')
+                }
+                slotProps={{
+                  input: rupee,
+                  inputLabel: { shrink: true },
+                  htmlInput: { inputMode: 'decimal', autoComplete: 'off' },
+                }}
+              />
+            )}
             <Stack direction="row" spacing={2}>
               <TextField
                 label="Tenure"
@@ -308,49 +419,103 @@ export function LoanFormDialog({
                   htmlInput: { inputMode: 'numeric', autoComplete: 'off' },
                 }}
               />
-              <TextField
-                label="First EMI date"
-                type="date"
-                {...register('firstEmiDate')}
-                error={!!errors.firstEmiDate}
-                helperText={errors.firstEmiDate?.message ?? 'EMIs fall on this day each month'}
-                sx={{ flex: 1 }}
-                slotProps={{ inputLabel: { shrink: true } }}
-              />
+              {flexi ? (
+                <TextField
+                  label="Interest-only months"
+                  {...register('interestOnlyMonths')}
+                  error={!!errors.interestOnlyMonths}
+                  helperText={errors.interestOnlyMonths?.message ?? 'Hybrid: dues are interest only at first'}
+                  sx={{ flex: 1 }}
+                  slotProps={{
+                    input: { endAdornment: <InputAdornment position="end">months</InputAdornment> },
+                    htmlInput: { inputMode: 'numeric', autoComplete: 'off' },
+                  }}
+                />
+              ) : (
+                firstDateField
+              )}
             </Stack>
-            <Stack direction="row" spacing={2}>
-              <TextField
-                label="EMI"
-                placeholder={calculated ? money(calculated) : 'Calculated'}
-                {...register('emi')}
-                error={!!errors.emi}
-                helperText={
-                  errors.emi?.message ??
-                  (calculated
-                    ? `Calculated: ${formatCurrency(calculated)}. Change it to match your statement.`
-                    : 'Leave empty to calculate it')
-                }
-                sx={{ flex: 1 }}
-                slotProps={{
-                  input: rupee,
-                  inputLabel: { shrink: true },
-                  htmlInput: { inputMode: 'decimal', autoComplete: 'off' },
-                }}
-              />
-              <TextField
-                label="EMIs already paid"
-                {...register('instalmentsPaid')}
-                error={!!errors.instalmentsPaid}
-                helperText={
-                  errors.instalmentsPaid?.message ??
-                  (nextDate ? `Next EMI: ${formatDate(nextDate)}` : 'Before you started tracking it here')
-                }
-                sx={{ flex: 1 }}
-                slotProps={{ htmlInput: { inputMode: 'numeric', autoComplete: 'off' } }}
-              />
-            </Stack>
+            {flexi ? (
+              <Stack direction="row" spacing={2}>
+                {firstDateField}
+                <TextField
+                  label="Dues already paid"
+                  {...register('instalmentsPaid')}
+                  error={!!errors.instalmentsPaid}
+                  helperText={
+                    errors.instalmentsPaid?.message ??
+                    (flexiPreview
+                      ? `Next due: ${formatDate(flexiPreview.next)}`
+                      : 'Before you started tracking it here')
+                  }
+                  sx={{ flex: 1 }}
+                  slotProps={{ htmlInput: { inputMode: 'numeric', autoComplete: 'off' } }}
+                />
+              </Stack>
+            ) : (
+              <Stack direction="row" spacing={2}>
+                <TextField
+                  label="EMI"
+                  placeholder={calculated ? money(calculated) : 'Calculated'}
+                  {...register('emi')}
+                  error={!!errors.emi}
+                  helperText={
+                    errors.emi?.message ??
+                    (calculated
+                      ? `Calculated: ${formatCurrency(calculated)}. Change it to match your statement.`
+                      : 'Leave empty to calculate it')
+                  }
+                  sx={{ flex: 1 }}
+                  slotProps={{
+                    input: rupee,
+                    inputLabel: { shrink: true },
+                    htmlInput: { inputMode: 'decimal', autoComplete: 'off' },
+                  }}
+                />
+                <TextField
+                  label="EMIs already paid"
+                  {...register('instalmentsPaid')}
+                  error={!!errors.instalmentsPaid}
+                  helperText={
+                    errors.instalmentsPaid?.message ??
+                    (nextDate ? `Next EMI: ${formatDate(nextDate)}` : 'Before you started tracking it here')
+                  }
+                  sx={{ flex: 1 }}
+                  slotProps={{ htmlInput: { inputMode: 'numeric', autoComplete: 'off' } }}
+                />
+              </Stack>
+            )}
 
-            {preview && (
+            {flexiPreview && (
+              <Box sx={{ bgcolor: 'action.hover', borderRadius: 1, px: 2, py: 1.5 }}>
+                <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', columnGap: 3, rowGap: 1 }}>
+                  {[
+                    ['Next due (est.)', formatCurrency(flexiPreview.due.amount)],
+                    [
+                      flexiPreview.interestOnlyLeft ? `EMI from ${monthYear(flexiPreview.dropsFrom)}` : 'EMI',
+                      flexiPreview.emi > 0 ? formatCurrency(flexiPreview.emi) : 'On what you use',
+                    ],
+                    ['Last due', monthYear(flexiPreview.end)],
+                  ].map(([label, value]) => (
+                    <Box key={label}>
+                      <Typography variant="caption" color="text.secondary">
+                        {label}
+                      </Typography>
+                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                        {value}
+                      </Typography>
+                    </Box>
+                  ))}
+                </Stack>
+                <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1 }}>
+                  Interest is charged daily on what you use
+                  {iom > 0 ? `, and the first ${iom} dues are interest only` : ''}. Then a fixed EMI repays what you owe
+                  by the last due, and the limit comes down with it. Withdrawing or repaying changes the EMI.
+                </Typography>
+              </Box>
+            )}
+
+            {!flexi && preview && (
               <Box sx={{ bgcolor: 'action.hover', borderRadius: 1, px: 2, py: 1.5 }}>
                 <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', columnGap: 3, rowGap: 1 }}>
                   {[
@@ -383,11 +548,15 @@ export function LoanFormDialog({
                 control={control}
                 render={({ field: { ref, ...field } }) => (
                   <AccountSelect
-                    label="EMIs paid from (optional)"
+                    label={flexi ? 'Linked account (optional)' : 'EMIs paid from (optional)'}
                     {...field}
                     inputRef={ref}
                     options={accountOptions}
-                    helperText="“Mark paid” takes the EMI from this account (you can change it there)"
+                    helperText={
+                      flexi
+                        ? 'Dues and repayments come from it, withdrawals go into it (you can change it each time)'
+                        : '“Mark paid” takes the EMI from this account (you can change it there)'
+                    }
                   />
                 )}
               />

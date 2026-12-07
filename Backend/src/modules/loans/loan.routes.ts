@@ -1,7 +1,7 @@
 import { Router, type RequestHandler } from 'express';
 import { validateBody } from '../../middlewares/validate.js';
 import type { LoanController } from './loan.controller.js';
-import { loanBodySchema, loanPayBodySchema } from './loan.schemas.js';
+import { loanBodySchema, loanMovementBodySchema, loanPayBodySchema } from './loan.schemas.js';
 
 /** /api/loans: the signed-in user's loans and their EMIs. */
 export function createLoanRouter(controller: LoanController, requireAuth: RequestHandler): Router {
@@ -14,6 +14,10 @@ export function createLoanRouter(controller: LoanController, requireAuth: Reques
   router.delete('/:id', controller.delete);
   router.post('/:id/pay', validateBody(loanPayBodySchema), controller.pay);
   router.post('/:id/undo', controller.undo);
+  router.get('/:id/movements', controller.movements);
+  router.post('/:id/withdraw', validateBody(loanMovementBodySchema), controller.withdraw);
+  router.post('/:id/repay', validateBody(loanMovementBodySchema), controller.repay);
+  router.delete('/:id/movements/:movementId', controller.deleteMovement);
 
   return router;
 }
