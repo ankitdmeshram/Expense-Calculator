@@ -3,6 +3,12 @@ export type ISODateString = string;
 
 export type ID = string;
 
+/** Calendar dates, both included. */
+export interface DateRange {
+  from: ISODateString;
+  to: ISODateString;
+}
+
 export interface Paginated<T> {
   items: T[];
   total: number;

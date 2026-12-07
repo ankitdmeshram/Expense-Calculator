@@ -1,23 +1,28 @@
 import { useState } from 'react';
-import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Grid from '@mui/material/Grid';
 import LinearProgress from '@mui/material/LinearProgress';
+import Snackbar from '@mui/material/Snackbar';
+import Stack from '@mui/material/Stack';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
 import Typography from '@mui/material/Typography';
+import AddIcon from '@mui/icons-material/Add';
 import AccountBalanceWalletOutlined from '@mui/icons-material/AccountBalanceWalletOutlined';
 import CalendarTodayOutlined from '@mui/icons-material/CalendarTodayOutlined';
 import EmojiEventsOutlined from '@mui/icons-material/EmojiEventsOutlined';
 import ReceiptLongOutlined from '@mui/icons-material/ReceiptLongOutlined';
-import { expenseFiltersSearch, type ExpenseFilters } from '@/features/expenses';
+import { useCategories } from '@/features/categories';
+import { ExpenseFormDialog, expenseFiltersSearch, type ExpenseFilters } from '@/features/expenses';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { formatCurrency } from '@/shared/utils/formatCurrency';
 import { formatDate } from '@/shared/utils/formatDate';
-import { CUSTOM_PERIOD_ID, resolvePeriod } from '../constants/periods';
+import { CUSTOM_PERIOD_ID, PeriodSelect } from '@/shared/components/PeriodSelect';
+import { daysInclusive } from '@/shared/utils/dateRange';
+import { resolvePeriod } from '../constants/periods';
 import { useSpendingSummary } from '../hooks/useSpendingSummary';
-import { daysInclusive } from '../utils/dateRange';
 import { formatPercent } from '../utils/labels';
 import { CategoryBreakdownChart } from './CategoryBreakdownChart';
 import { CategoryTable } from './CategoryTable';
@@ -25,7 +30,6 @@ import { ChangeChip } from './ChangeChip';
 import { ChartCard } from './ChartCard';
 import { RecentExpenses } from './RecentExpenses';
 import { SpendingOverTimeChart } from './SpendingOverTimeChart';
-import { PeriodSelect } from './PeriodSelect';
 import { StatCard } from './StatCard';
 import { WeekdayChart } from './WeekdayChart';
 
@@ -61,13 +65,29 @@ export function DashboardView({ expensesPath }: DashboardViewProps) {
   const categoryLink = (categoryId: string) => expensesLink({ categoryId });
   const seeExpenses = 'See these expenses';
 
-  const periodSelect = (
-    <PeriodSelect
-      periodId={period.id}
-      range={range}
-      onPresetChange={(id) => setSearchParams({ period: id }, { replace: true })}
-      onCustomChange={({ from, to }) => setSearchParams({ period: CUSTOM_PERIOD_ID, from, to }, { replace: true })}
-    />
+  // Adding an expense right here; afterwards the numbers, charts and recent list reload.
+  const [adding, setAdding] = useState(false);
+  const [added, setAdded] = useState<string | null>(null); // snackbar text
+  const [reloadToken, setReloadToken] = useState(0);
+  const { data: categories = [], refetch: refetchCategories } = useCategories();
+  const reload = () => {
+    refetch();
+    setReloadToken((t) => t + 1);
+  };
+
+  const headerActions = (
+    <Stack direction="row" spacing={1.5}>
+      <PeriodSelect
+        periodId={period.id}
+        range={range}
+        onPresetChange={(id) => setSearchParams({ period: id }, { replace: true })}
+        onCustomChange={({ from, to }) => setSearchParams({ period: CUSTOM_PERIOD_ID, from, to }, { replace: true })}
+        sx={{ minWidth: { sm: 220 }, flex: { xs: 1, sm: 'none' } }}
+      />
+      <Button variant="contained" startIcon={<AddIcon />} onClick={() => setAdding(true)} sx={{ flexShrink: 0 }}>
+        Add expense
+      </Button>
+    </Stack>
   );
 
   return (
@@ -75,7 +95,7 @@ export function DashboardView({ expensesPath }: DashboardViewProps) {
       <PageHeader
         title="Dashboard"
         subtitle={`${formatDate(range.from)} – ${formatDate(range.to)} · ${daysInclusive(range.from, range.to)} days`}
-        actions={periodSelect}
+        actions={headerActions}
       />
       <LinearProgress sx={{ height: 3, mb: { xs: 1.5, sm: 2 }, visibility: loading && !first ? 'visible' : 'hidden' }} />
 
@@ -98,7 +118,7 @@ export function DashboardView({ expensesPath }: DashboardViewProps) {
           severity="info"
           sx={{ mb: 2 }}
           action={
-            <Button component={RouterLink} to={expensesPath} color="inherit" size="small">
+            <Button color="inherit" size="small" onClick={() => setAdding(true)}>
               Add expense
             </Button>
           }
@@ -216,13 +236,47 @@ export function DashboardView({ expensesPath }: DashboardViewProps) {
           </ChartCard>
         </Grid>
         <Grid size={{ xs: 12, md: 6, lg: 7 }}>
-          <RecentExpenses expensesPath={expensesPath} height={chartHeight} onChanged={refetch} />
+          <RecentExpenses
+            expensesPath={expensesPath}
+            height={chartHeight}
+            reloadToken={reloadToken}
+            onChanged={refetch}
+          />
         </Grid>
       </Grid>
 
       <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 2 }}>
         “Previous period” is the same number of days right before this one.
       </Typography>
+
+      <ExpenseFormDialog
+        open={adding}
+        categories={categories}
+        onCategoryCreated={refetchCategories}
+        onClose={() => setAdding(false)}
+        onSaved={(expense) => {
+          setAdding(false);
+          const outside = expense.date < range.from || expense.date > range.to;
+          setAdded(
+            outside
+              ? `Added “${expense.title}” — dated ${formatDate(expense.date)}, outside this period`
+              : `Added “${expense.title}”`,
+          );
+          reload();
+        }}
+      />
+      <Snackbar
+        open={!!added}
+        autoHideDuration={4000}
+        onClose={() => setAdded(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      >
+        {added ? (
+          <Alert severity="success" variant="filled" onClose={() => setAdded(null)}>
+            {added}
+          </Alert>
+        ) : undefined}
+      </Snackbar>
     </>
   );
 }

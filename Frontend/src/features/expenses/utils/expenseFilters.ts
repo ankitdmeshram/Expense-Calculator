@@ -1,3 +1,4 @@
+import { rangeError } from '@/shared/components/PeriodSelect';
 import type { ExpenseFilters } from '../types/expense.types';
 
 /**
@@ -5,34 +6,37 @@ import type { ExpenseFilters } from '../types/expense.types';
  * so other screens (the dashboard) can link to a filtered list, and reload/back keep it.
  */
 const PARAM = { categoryId: 'category', from: 'from', to: 'to' } as const;
+/**
+ * Optional name of the preset that produced from/to (`?period=this-week`). Only a label hint: the dates
+ * decide what's listed, and the hint is ignored once it no longer matches them (an old bookmark).
+ */
+const PERIOD_HINT = 'period';
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
+export const readPeriodHint = (params: URLSearchParams) => params.get(PERIOD_HINT);
+
 const CATEGORY_ID = /^[a-z0-9-]{1,36}$/;
 
-const isDate = (v: string | null): v is string => !!v && DATE.test(v) && !Number.isNaN(Date.parse(v));
-
-/** Reads the filters from the URL, dropping anything malformed instead of sending it to the API. */
+/**
+ * Reads the filters from the URL, dropping anything malformed instead of sending it to the API.
+ * Dates count only as a valid pair (both set, From ≤ To); a half or broken range means "all dates".
+ */
 export function readExpenseFilters(params: URLSearchParams): ExpenseFilters {
   const categoryId = params.get(PARAM.categoryId);
-  let from = params.get(PARAM.from);
-  let to = params.get(PARAM.to);
-  if (!isDate(from)) from = null;
-  if (!isDate(to)) to = null;
-  if (from && to && from > to) [from, to] = [to, from];
+  const range = { from: params.get(PARAM.from) ?? '', to: params.get(PARAM.to) ?? '' };
   return {
     categoryId: categoryId && CATEGORY_ID.test(categoryId) ? categoryId : undefined,
-    from: from ?? undefined,
-    to: to ?? undefined,
+    ...(rangeError(range) ? {} : range),
   };
 }
 
 /** `?category=…&from=…&to=…` for a link to the Expenses page ('' when there's no filter). */
-export function expenseFiltersSearch(filters: ExpenseFilters): string {
+export function expenseFiltersSearch(filters: ExpenseFilters, periodHint?: string): string {
   const params = new URLSearchParams();
   for (const key of ['categoryId', 'from', 'to'] as const) {
     const value = filters[key];
     if (value) params.set(PARAM[key], value);
   }
+  if (periodHint && filters.from && filters.to) params.set(PERIOD_HINT, periodHint);
   const search = params.toString();
   return search ? `?${search}` : '';
 }

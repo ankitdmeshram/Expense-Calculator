@@ -28,15 +28,15 @@ src/
 │   ├── admin/            # admin-only user management (UsersManager, adminService)
 │   ├── dashboard/        # DashboardView: stat cards + ECharts charts, analyticsService. Cards, bars, categories link to the filtered Expenses list; recent rows open the edit dialog
 │   ├── categories/       # CategoriesView, CategoryFormDialog, CategoryChip/Avatar/Icon, categoryService (HTTP + mock)
-│   ├── expenses/         # ExpensesView (filters in the URL: ?category=&from=&to=, build links with expenseFiltersSearch), ExpenseFormDialog (add/edit), DeleteExpenseDialog, expenseService
+│   ├── expenses/         # ExpensesView (category + period filters, kept in the URL: ?category=&from=&to=; build links with expenseFiltersSearch), ExpenseFormDialog (add/edit), DeleteExpenseDialog, expenseService
 │   └── dashboard/        # same shape
 ├── services/
 │   ├── http/             # httpClient: fetch wrapper, adds Bearer token, HttpError
 │   └── storage/          # tokenStorage (localStorage)
 └── shared/               # Reusable, domain-agnostic building blocks
-    ├── components/       # PageHeader, EChart (the only ECharts wrapper), …
+    ├── components/       # PageHeader, EChart (the only ECharts wrapper), PeriodSelect (preset periods + custom range dialog), …
     ├── hooks/
-    ├── utils/            # formatCurrency, …
+    ├── utils/            # formatCurrency, dateRange (calendar-date helpers), …
     ├── constants/
     └── types/            # ID, ISODateString, Paginated<T>
 ```

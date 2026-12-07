@@ -1,12 +1,9 @@
 import type { CategoryRef } from '@/features/categories';
-import type { ISODateString } from '@/shared/types/common';
+import type { DateRange } from '@/shared/types/common';
+
+export type { DateRange };
 
 // Mirrors Backend/src/modules/analytics/analytics.types.ts (Summary).
-
-export interface DateRange {
-  from: ISODateString;
-  to: ISODateString;
-}
 
 export interface Totals {
   amount: number;

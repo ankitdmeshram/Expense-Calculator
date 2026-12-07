@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { EChart, useChartTheme, type EChartsOption } from '@/shared/components/EChart';
 import { formatCurrency } from '@/shared/utils/formatCurrency';
 import type { DateRange, SpendingSummary } from '../types/summary.types';
-import { bucketRange } from '../utils/dateRange';
+import { bucketRange } from '@/shared/utils/dateRange';
 import { periodLabel, periodLabelLong } from '../utils/labels';
 import { countLabel, moneyAxes, tightGrid } from './chartBase';
 

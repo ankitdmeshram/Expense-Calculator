@@ -19,13 +19,20 @@ const COUNT = 5;
 interface RecentExpensesProps {
   expensesPath: string;
   height: number;
+  /** Bump it to reload the list (e.g. after an expense was added elsewhere on the page). */
+  reloadToken?: number;
   /** After an expense was edited here, so the numbers and charts can reload. */
   onChanged?: () => void;
 }
 
 /** The latest few expenses (any date), with a link to the full list. Tap one to edit it. */
-export function RecentExpenses({ expensesPath, height, onChanged }: RecentExpensesProps) {
+export function RecentExpenses({ expensesPath, height, reloadToken = 0, onChanged }: RecentExpensesProps) {
   const { data, error, refetch } = useExpenses(1, COUNT);
+  const [seenToken, setSeenToken] = useState(reloadToken);
+  if (seenToken !== reloadToken) {
+    setSeenToken(reloadToken);
+    refetch();
+  }
   const [editing, setEditing] = useState<Expense | null>(null);
   // Only needed once the edit dialog opens; cheap, and the dialog lists them.
   const { data: categories = [], refetch: refetchCategories } = useCategories();

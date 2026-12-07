@@ -1,5 +1,5 @@
 import { expenseService, type Expense } from '@/features/expenses';
-import { addDaysISO, daysInclusive, eachDayISO, eachMonthISO } from '../utils/dateRange';
+import { addDaysISO, daysInclusive, eachDayISO, eachMonthISO } from '@/shared/utils/dateRange';
 import type { DateRange, SpendingSummary, Totals } from '../types/summary.types';
 import type { AnalyticsService } from './analyticsService.types';
 

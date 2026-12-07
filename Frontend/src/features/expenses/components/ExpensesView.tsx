@@ -4,7 +4,6 @@ import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
-import Chip from '@mui/material/Chip';
 import Divider from '@mui/material/Divider';
 import LinearProgress from '@mui/material/LinearProgress';
 import MenuItem from '@mui/material/MenuItem';
@@ -14,29 +13,29 @@ import TablePagination from '@mui/material/TablePagination';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import AddIcon from '@mui/icons-material/Add';
-import DateRangeOutlined from '@mui/icons-material/DateRangeOutlined';
 import ReceiptLongOutlined from '@mui/icons-material/ReceiptLongOutlined';
 import { useCategories } from '@/features/categories';
 import { PageHeader } from '@/shared/components/PageHeader';
-import { formatDate } from '@/shared/utils/formatDate';
+import {
+  ALL_PERIOD_ID,
+  CUSTOM_PERIOD_ID,
+  PERIOD_PRESETS,
+  PeriodSelect,
+  periodIdOf,
+} from '@/shared/components/PeriodSelect';
 import { getErrorMessage } from '@/shared/utils/getErrorMessage';
 import { useExpenses } from '../hooks/useExpenses';
 import { expenseService } from '../services/expenseService';
 import type { Expense, ExpenseFilters } from '../types/expense.types';
-import { expenseFiltersSearch, readExpenseFilters } from '../utils/expenseFilters';
+import { expenseFiltersSearch, readExpenseFilters, readPeriodHint } from '../utils/expenseFilters';
 import { DeleteExpenseDialog } from './DeleteExpenseDialog';
 import { ExpenseFormDialog } from './ExpenseFormDialog';
 import { ExpenseTable } from './ExpenseTable';
 
 type Notice = { severity: 'success' | 'error'; message: string } | null;
 
-/** "1 Dec 2026 – 7 Dec 2026", "From 1 Dec 2026", "Until 7 Dec 2026"; null without a date filter. */
-function dateFilterLabel({ from, to }: ExpenseFilters): string | null {
-  if (from && to) return from === to ? formatDate(from) : `${formatDate(from)} – ${formatDate(to)}`;
-  if (from) return `From ${formatDate(from)}`;
-  if (to) return `Until ${formatDate(to)}`;
-  return null;
-}
+/** Filters share a row from "sm" up; on phones each takes the full width. */
+const filterSx = { minWidth: 180, flex: { xs: '1 1 100%', sm: '0 0 auto' } } as const;
 
 /** The Expenses screen: add button, filters (category, dates), paged list with edit and delete. */
 export function ExpensesView() {
@@ -45,7 +44,20 @@ export function ExpensesView() {
   const filters = readExpenseFilters(searchParams);
   const { categoryId = '' } = filters;
   const hasFilters = !!(filters.categoryId || filters.from || filters.to);
-  const setFilters = (next: ExpenseFilters) => setSearchParams(expenseFiltersSearch(next), { replace: true });
+  const setFilters = (next: ExpenseFilters, periodHint?: string) =>
+    setSearchParams(expenseFiltersSearch(next, periodHint), { replace: true });
+
+  // The URL holds plain dates; the period picker names them when they match a preset today
+  // (a dashboard link for 1–7 Dec reads "This month"), otherwise shows them as a custom range.
+  const [today] = useState(() => new Date());
+  const range = filters.from && filters.to ? { from: filters.from, to: filters.to } : undefined;
+  // The picked preset rides along in the URL so "This week" keeps its name on a Monday, when it equals "Today".
+  const periodId = range ? periodIdOf(range, today, readPeriodHint(searchParams)) : ALL_PERIOD_ID;
+  const presetHint = periodId === ALL_PERIOD_ID || periodId === CUSTOM_PERIOD_ID ? undefined : periodId;
+  const choosePreset = (id: string) => {
+    const preset = PERIOD_PRESETS.find((p) => p.id === id);
+    setFilters({ categoryId: filters.categoryId, ...preset?.range(today) }, preset?.id); // ALL_PERIOD_ID: no dates
+  };
 
   const [page, setPage] = useState(0); // MUI is 0-based, the API is 1-based
   const [pageSize, setPageSize] = useState(20);
@@ -82,7 +94,7 @@ export function ExpensesView() {
   };
 
   const isEmpty = data?.total === 0 && !hasFilters;
-  const dateLabel = dateFilterLabel(filters);
+
   const addButton = (
     <Button variant="contained" startIcon={<AddIcon />} onClick={() => setAdding(true)}>
       Add expense
@@ -99,9 +111,9 @@ export function ExpensesView() {
             select
             label="Category"
             value={categories.some((c) => c.id === categoryId) ? categoryId : ''}
-            onChange={(e) => setFilters({ ...filters, categoryId: e.target.value || undefined })}
+            onChange={(e) => setFilters({ ...filters, categoryId: e.target.value || undefined }, presetHint)}
             fullWidth={false}
-            sx={{ minWidth: 180 }}
+            sx={filterSx}
             slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
           >
             <MenuItem value="">All categories</MenuItem>
@@ -111,14 +123,14 @@ export function ExpensesView() {
               </MenuItem>
             ))}
           </TextField>
-          {dateLabel && (
-            <Chip
-              icon={<DateRangeOutlined />}
-              label={dateLabel}
-              onDelete={() => setFilters({ categoryId: filters.categoryId })}
-              aria-label={`Dates: ${dateLabel}. Remove date filter`}
-            />
-          )}
+          <PeriodSelect
+            periodId={periodId}
+            range={range}
+            allLabel="All dates"
+            onPresetChange={choosePreset}
+            onCustomChange={(next) => setFilters({ categoryId: filters.categoryId, ...next })}
+            sx={{ ...filterSx, minWidth: 240 }}
+          />
           {data && (
             <Typography variant="body2" color="text.secondary">
               {data.total} {data.total === 1 ? 'expense' : 'expenses'}

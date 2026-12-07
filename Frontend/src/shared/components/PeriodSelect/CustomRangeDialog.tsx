@@ -7,9 +7,9 @@ import DialogTitle from '@mui/material/DialogTitle';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { rangeError } from '../constants/periods';
-import type { DateRange } from '../types/summary.types';
-import { daysInclusive } from '../utils/dateRange';
+import type { DateRange } from '@/shared/types/common';
+import { daysInclusive } from '@/shared/utils/dateRange';
+import { rangeError } from './periods';
 
 interface CustomRangeDialogProps {
   open: boolean;
