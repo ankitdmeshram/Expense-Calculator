@@ -5,16 +5,18 @@ import { CATEGORY_ID_PATTERN, categoryIdSchema, categoryRefSchema } from '../cat
 
 const hasAtMostTwoDecimals = (n: number) => Math.abs(Math.round(n * 100) - n * 100) < 1e-6;
 
+/** A money amount: more than 0, at most 2 decimals, fits DECIMAL(12,2). */
+export const amountSchema = z
+  .number({ error: 'Amount must be a number' })
+  .positive('Amount must be more than 0')
+  .max(9_999_999_999.99, 'Amount is too large')
+  .refine(hasAtMostTwoDecimals, 'Use at most 2 decimal places');
+
 /** Body for both create (POST) and update (PUT): an update replaces every field. */
 export const expenseBodySchema = z
   .object({
     title: z.string().trim().min(1, 'Title is required').max(100, 'Title is too long').meta({ example: 'Groceries' }),
-    amount: z
-      .number({ error: 'Amount must be a number' })
-      .positive('Amount must be more than 0')
-      .max(9_999_999_999.99, 'Amount is too large')
-      .refine(hasAtMostTwoDecimals, 'Use at most 2 decimal places')
-      .meta({ example: 1249.5 }),
+    amount: amountSchema.meta({ example: 1249.5 }),
     categoryId: z
       .string({ error: 'Pick a category' })
       .regex(CATEGORY_ID_PATTERN, 'Pick a category')

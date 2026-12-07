@@ -105,6 +105,14 @@ src/
 | PUT    | `/api/categories/:id` | Bearer | `{ name, icon, color }` | `category`, 403 for built-ins |
 | DELETE | `/api/categories/:id` | Bearer | — | 204; its expenses move to `other`; 403 for built-ins |
 | GET    | `/api/analytics/summary` | Bearer | query: `from, to` (YYYY-MM-DD, both included), `where`, `match` | totals, previous period, `byCategory` (each with `share` and `previousAmount`), `overTime` (per day ≤ 62 days, else per month, zero-filled), `byWeekday` |
+| GET    | `/api/subscriptions`          | Bearer | — | all yours: active (soonest bill first), paused, cancelled; with `monthlyCost`, `paidCount`, `totalPaid` |
+| POST   | `/api/subscriptions`          | Bearer | `{ name, amount, categoryId, intervalMonths, nextDueDate, note? }` | 201 `subscription` |
+| PUT    | `/api/subscriptions/:id`      | Bearer | same as POST (all fields) | `subscription`; a new `nextDueDate`/interval restarts the schedule |
+| PATCH  | `/api/subscriptions/:id/status` | Bearer | `{ status: active \| paused \| cancelled }` | `subscription` |
+| DELETE | `/api/subscriptions/:id`      | Bearer | — | 204; its paid expenses stay |
+| POST   | `/api/subscriptions/:id/pay`  | Bearer | `{ amount, paidOn, note? }` | 201 `{ subscription, expense }`; 409 if not active or already handled |
+| POST   | `/api/subscriptions/:id/skip` | Bearer | — | `subscription` (next bill, no expense) |
+| POST   | `/api/subscriptions/:id/undo` | Bearer | — | `{ subscription, removedExpense }`; 409 if nothing to undo |
 | GET    | `/api/admin/users`            | Admin | query: `page, pageSize, search, role` | `{ items, total, page, pageSize }` |
 | GET    | `/api/admin/users/:id`        | Admin | —                 | `user`            |
 | PATCH  | `/api/admin/users/:id/role`   | Admin | `{ role }`        | `user`            |
@@ -120,6 +128,12 @@ dashboard and the list behind it agree. Each `where` is `field.operator.value`, 
 `amount` eq/ne/gt/gte/lt/lte/between (`100,500`) · `category` in/nin (comma-separated ids) · `title` contains/ncontains/eq/ne ·
 `note` contains/ncontains/empty/nempty. Parsing and SQL live in `modules/expenses/expense.conditions.ts`; text matching is
 case-insensitive and `%`/`_` are literal. Bad conditions are a 422 saying what's wrong.
+
+**Subscriptions** (`modules/subscriptions/`): `next_due_date` points at the next unpaid bill. Pay/skip move it on with
+a conditional update (only if it still points at that bill), so a bill is never handled twice; pay also inserts the
+expense in the same transaction, linked by `expenses.subscription_id` + `due_date` (unique). `billing_day` keeps the
+anchor (31st → 28 Feb → 31 Mar, see `billing.ts`). Undo steps back one bill but never before `start_date`, which
+editing the date or interval resets. Nothing runs on a timer: what's due is worked out when you look.
 
 **Admin access:** `requireRole(users, 'admin')` checks the role in the database on every request, so
 changes apply immediately. Admins can't demote or delete themselves, and there's always ≥ 1 admin.

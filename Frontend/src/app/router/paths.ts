@@ -3,6 +3,7 @@ export const paths = {
   dashboard: '/',
   expenses: '/expenses',
   categories: '/categories',
+  subscriptions: '/subscriptions',
   login: '/login',
   register: '/register',
   admin: '/admin',

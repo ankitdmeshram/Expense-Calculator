@@ -26,6 +26,7 @@ import {
   type ConditionSet,
   type ExpenseFilters,
 } from '@/features/expenses';
+import { UpcomingBillsCard } from '@/features/subscriptions';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { formatCurrency } from '@/shared/utils/formatCurrency';
 import { formatDate } from '@/shared/utils/formatDate';
@@ -50,10 +51,11 @@ const DONUT_HEIGHT = { desktop: 220, phone: 180 };
 interface DashboardViewProps {
   /** Where "View all" / "Add expense" go (routes belong to the app, not this feature). */
   expensesPath: string;
+  subscriptionsPath: string;
 }
 
 /** Spending overview for a chosen period: headline numbers, charts and the latest expenses. */
-export function DashboardView({ expensesPath }: DashboardViewProps) {
+export function DashboardView({ expensesPath, subscriptionsPath }: DashboardViewProps) {
   // The period lives in the URL (?period=last-month, or ?period=custom&from=…&to=…),
   // so it survives reloads and can be shared.
   const [searchParams, setSearchParams] = useSearchParams();
@@ -260,7 +262,11 @@ export function DashboardView({ expensesPath }: DashboardViewProps) {
           </ChartCard>
         </Grid>
 
-        <Grid size={{ xs: 12, md: 6, lg: 5 }}>
+        <Grid size={{ xs: 12, md: 6, lg: 4 }}>
+          {/* Paying a bill adds an expense, so everything here reloads. */}
+          <UpcomingBillsCard subscriptionsPath={subscriptionsPath} onChanged={reload} />
+        </Grid>
+        <Grid size={{ xs: 12, md: 6, lg: 4 }}>
           <ChartCard
             title="By day of the week"
             subtitle="Which days you spend the most"
@@ -271,7 +277,7 @@ export function DashboardView({ expensesPath }: DashboardViewProps) {
             {summary && <WeekdayChart summary={summary} height={chartHeight} />}
           </ChartCard>
         </Grid>
-        <Grid size={{ xs: 12, md: 6, lg: 7 }}>
+        <Grid size={{ xs: 12, lg: 4 }}>
           <RecentExpenses
             expensesPath={expensesPath}
             height={chartHeight}

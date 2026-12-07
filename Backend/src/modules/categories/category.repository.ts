@@ -101,6 +101,7 @@ export class KnexCategoryRepository implements CategoryRepository {
   async deleteAndReassign(userId: string, id: string, fallbackId: string) {
     return this.db.transaction(async (trx: Knex.Transaction) => {
       await trx('expenses').where({ user_id: userId, category_id: id }).update({ category_id: fallbackId });
+      await trx('subscriptions').where({ user_id: userId, category_id: id }).update({ category_id: fallbackId });
       const deleted = await trx('categories').where({ id, user_id: userId }).delete();
       return deleted > 0;
     });

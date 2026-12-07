@@ -34,7 +34,7 @@ export class CategoryService {
     return toPublicCategory(updated);
   }
 
-  /** Expenses in the deleted category move to "Other", so no expense is ever lost. */
+  /** Expenses and subscriptions in the deleted category move to "Other", so nothing is ever lost. */
   async delete(userId: string, id: string): Promise<void> {
     await this.findOwn(userId, id);
     if (!(await this.categories.deleteAndReassign(userId, id, FALLBACK_CATEGORY_ID))) {

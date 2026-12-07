@@ -20,6 +20,8 @@ const DEFAULTS: CategoryRef[] = [
   { id: 'shopping', name: 'Shopping', icon: 'shopping_bag', color: '#d81b60' },
   { id: 'health', name: 'Health', icon: 'hospital', color: '#e53935' },
   { id: 'entertainment', name: 'Entertainment', icon: 'movie', color: '#8e24aa' },
+  // Backend/src/db/migrations/20261209000000_create_subscriptions.ts
+  { id: 'subscriptions', name: 'Subscriptions', icon: 'subscription', color: '#00897b' },
   { id: MOCK_FALLBACK_CATEGORY_ID, name: 'Other', icon: 'category', color: '#757575' },
 ];
 

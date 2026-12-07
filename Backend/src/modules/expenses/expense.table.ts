@@ -9,16 +9,26 @@ export interface ExpenseRow {
   category_id: string; // FK to categories.id
   expense_date: Date; // DATE, read as UTC midnight (connection timezone is 'Z')
   note: string | null;
+  subscription_id: string | null; // set when this expense paid a subscription bill
+  due_date: Date | null; // …and which bill (its due date)
   created_at: Date;
   updated_at: Date;
 }
+
+type Link = 'subscription_id' | 'due_date';
 
 declare module 'knex/types/tables.js' {
   interface Tables {
     expenses: Knex.CompositeTableType<
       ExpenseRow,
-      Omit<ExpenseRow, 'amount' | 'expense_date' | 'created_at' | 'updated_at'> & { amount: number; expense_date: string },
-      Partial<Omit<ExpenseRow, 'id' | 'user_id' | 'amount' | 'expense_date' | 'created_at' | 'updated_at'>> & {
+      Omit<ExpenseRow, Link | 'amount' | 'expense_date' | 'created_at' | 'updated_at'> & {
+        amount: number;
+        expense_date: string;
+        subscription_id?: string | null;
+        due_date?: string | null;
+      },
+      // The link is set once, when a bill is paid; editing the expense never changes it.
+      Partial<Omit<ExpenseRow, Link | 'id' | 'user_id' | 'amount' | 'expense_date' | 'created_at' | 'updated_at'>> & {
         amount?: number;
         expense_date?: string;
       }

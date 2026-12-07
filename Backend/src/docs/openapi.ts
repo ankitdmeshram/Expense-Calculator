@@ -7,6 +7,7 @@ import '../modules/auth/auth.docs.js';
 import '../modules/expenses/expense.docs.js';
 import '../modules/categories/category.docs.js';
 import '../modules/analytics/analytics.docs.js';
+import '../modules/subscriptions/subscription.docs.js';
 import '../modules/admin/admin.docs.js';
 
 export function buildOpenApiDocument() {

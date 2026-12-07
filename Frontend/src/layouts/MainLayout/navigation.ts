@@ -1,3 +1,4 @@
+import AutorenewOutlined from '@mui/icons-material/AutorenewOutlined';
 import DashboardOutlined from '@mui/icons-material/DashboardOutlined';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import ReceiptLongOutlined from '@mui/icons-material/ReceiptLongOutlined';
@@ -10,6 +11,7 @@ export const appNav: NavSection[] = [
     items: [
       { label: 'Dashboard', path: paths.dashboard, icon: DashboardOutlined },
       { label: 'Expenses', path: paths.expenses, icon: ReceiptLongOutlined },
+      { label: 'Subscriptions', path: paths.subscriptions, icon: AutorenewOutlined },
       { label: 'Categories', path: paths.categories, icon: LabelOutlined },
     ],
   },

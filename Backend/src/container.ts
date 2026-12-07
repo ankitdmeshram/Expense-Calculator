@@ -14,6 +14,9 @@ import { ExpenseController } from './modules/expenses/expense.controller.js';
 import { KnexExpenseRepository } from './modules/expenses/expense.repository.js';
 import { ExpenseService } from './modules/expenses/expense.service.js';
 import { AuthService } from './modules/auth/auth.service.js';
+import { SubscriptionController } from './modules/subscriptions/subscription.controller.js';
+import { KnexSubscriptionRepository } from './modules/subscriptions/subscription.repository.js';
+import { SubscriptionService } from './modules/subscriptions/subscription.service.js';
 import { ScryptPasswordService } from './modules/auth/password.service.js';
 import { JwtTokenService } from './modules/auth/token.service.js';
 import { KnexUserRepository } from './modules/users/user.repository.js';
@@ -34,6 +37,7 @@ export function createContainer() {
   const expenseRepository = new KnexExpenseRepository(db);
   const categoryRepository = new KnexCategoryRepository(db);
   const analyticsRepository = new KnexAnalyticsRepository(db);
+  const subscriptionRepository = new KnexSubscriptionRepository(db);
 
   // Services
   const authService = new AuthService(userRepository, passwordService, tokenService);
@@ -41,6 +45,7 @@ export function createContainer() {
   const expenseService = new ExpenseService(expenseRepository, categoryRepository);
   const categoryService = new CategoryService(categoryRepository);
   const analyticsService = new AnalyticsService(analyticsRepository);
+  const subscriptionService = new SubscriptionService(subscriptionRepository, categoryRepository, expenseRepository);
 
   // HTTP
   const requireAuth = authenticate(tokenService);
@@ -50,8 +55,19 @@ export function createContainer() {
   const expenseController = new ExpenseController(expenseService);
   const categoryController = new CategoryController(categoryService);
   const analyticsController = new AnalyticsController(analyticsService);
+  const subscriptionController = new SubscriptionController(subscriptionService);
 
-  return { db, requireAuth, requireAdmin, authController, adminController, expenseController, categoryController, analyticsController };
+  return {
+    db,
+    requireAuth,
+    requireAdmin,
+    authController,
+    adminController,
+    expenseController,
+    categoryController,
+    analyticsController,
+    subscriptionController,
+  };
 }
 
 export type Container = ReturnType<typeof createContainer>;
