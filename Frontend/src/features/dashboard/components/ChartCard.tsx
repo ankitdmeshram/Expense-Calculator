@@ -15,13 +15,18 @@ interface ChartCardProps {
   /** Shown instead of the chart when there's nothing to draw. */
   emptyText?: string | null;
   action?: ReactNode;
+  /**
+   * Let the chart grow to fill the card when the card is stretched taller than `height` (e.g. to match the card
+   * beside it in the row), instead of leaving empty space under it. The child must be a single chart.
+   */
+  fill?: boolean;
   children: ReactNode;
 }
 
 /** A dashboard panel: title, then a chart (or a skeleton / an empty message of the same size). */
-export function ChartCard({ title, subtitle, height, loading, emptyText, action, children }: ChartCardProps) {
+export function ChartCard({ title, subtitle, height, loading, emptyText, action, fill, children }: ChartCardProps) {
   return (
-    <Card sx={{ height: '100%', p: { xs: 2, sm: 2.5 } }}>
+    <Card sx={{ height: '100%', p: { xs: 2, sm: 2.5 }, display: 'flex', flexDirection: 'column' }}>
       <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', mb: 1.5, gap: 1 }}>
         <Box>
           <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 600 }}>
@@ -43,6 +48,10 @@ export function ChartCard({ title, subtitle, height, loading, emptyText, action,
             {emptyText}
           </Typography>
         </Stack>
+      ) : fill ? (
+        <Box sx={{ flex: 1, minHeight: height, display: 'flex', flexDirection: 'column', '& > *': { flex: 1 } }}>
+          {children}
+        </Box>
       ) : (
         children
       )}

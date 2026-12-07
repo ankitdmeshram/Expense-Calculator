@@ -226,6 +226,7 @@ export function DashboardView({ expensesPath, subscriptionsPath, loansPath }: Da
             subtitle={summary ? `Per ${summary.granularity} · tap a bar for its expenses` : undefined}
             height={chartHeight}
             loading={first}
+            fill
           >
             {summary && (
               <SpendingOverTimeChart
