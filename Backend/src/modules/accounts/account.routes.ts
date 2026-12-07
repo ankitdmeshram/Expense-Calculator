@@ -11,12 +11,14 @@ export function createAccountRouter(controller: AccountController, requireAuth: 
   router.get('/', controller.list);
   router.post('/', validateBody(accountCreateBodySchema), controller.create);
   router.get('/net-worth', controller.netWorth);
+  router.get('/expected', controller.expected);
   router.post('/balances', validateBody(balancesBodySchema), controller.saveBalances);
   router.put('/:id', validateBody(accountBodySchema), controller.update);
   router.delete('/:id', controller.delete);
   router.post('/:id/archive', controller.archive);
   router.post('/:id/restore', controller.restore);
   router.get('/:id/balances', controller.balances);
+  router.get('/:id/activity', controller.activity);
   router.delete('/:id/balances/:date', controller.deleteBalance);
 
   return router;

@@ -16,12 +16,13 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
 import AddIcon from '@mui/icons-material/Add';
 import { CategoryAvatar, CategoryFormDialog, type Category, type CategoryRef } from '@/features/categories';
+import { AccountSelect, withAccount } from '@/shared/components/AccountSelect';
 import { todayISO } from '@/shared/utils/dates';
 import { currencySymbol } from '@/shared/utils/formatCurrency';
 import { getErrorMessage } from '@/shared/utils/getErrorMessage';
 import { expenseFormSchema, type ExpenseFormInput, type ExpenseFormValues } from '../schemas/expense.schemas';
 import { expenseService } from '../services/expenseService';
-import type { Expense } from '../types/expense.types';
+import type { AccountOption, Expense } from '../types/expense.types';
 
 interface ExpenseFormDialogProps {
   open: boolean;
@@ -31,6 +32,8 @@ interface ExpenseFormDialogProps {
   categories: Category[];
   /** Called after a category is created from inside this form, so the caller can reload its list. */
   onCategoryCreated?: (category: Category) => void;
+  /** Accounts it can be paid from (open ones). None: the "Paid from" field is hidden. */
+  accounts?: AccountOption[];
   onClose: () => void;
   onSaved: (expense: Expense) => void;
 }
@@ -40,7 +43,11 @@ const DEFAULT_CATEGORY_ID = 'food';
 /** Select value of the "New category…" item; never a real id (ids are lowercase letters, digits, dashes). */
 const NEW_CATEGORY = '__new__';
 
-const toFormValues = (expense?: Expense | null): ExpenseFormInput =>
+/** A new expense starts with the account the last one was paid from. */
+const LAST_ACCOUNT_KEY = 'ea.expense.lastAccountId';
+const lastAccount = () => localStorage.getItem(LAST_ACCOUNT_KEY) ?? '';
+
+const toFormValues = (expense: Expense | null | undefined, accounts: AccountOption[]): ExpenseFormInput =>
   expense
     ? {
         title: expense.title,
@@ -48,8 +55,18 @@ const toFormValues = (expense?: Expense | null): ExpenseFormInput =>
         categoryId: expense.category.id,
         date: expense.date,
         note: expense.note ?? '',
+        accountId: expense.account?.id ?? '',
       }
-    : { title: '', amount: '', categoryId: DEFAULT_CATEGORY_ID, date: todayISO(), note: '' };
+    : {
+        title: '',
+        amount: '',
+        categoryId: DEFAULT_CATEGORY_ID,
+        date: todayISO(),
+        note: '',
+        accountId: accounts.some((a) => a.id === lastAccount()) ? lastAccount() : '',
+      };
+
+const NO_ACCOUNTS: AccountOption[] = [];
 
 /** Add or edit an expense: one form, so both always follow the same rules. */
 export function ExpenseFormDialog({
@@ -57,6 +74,7 @@ export function ExpenseFormDialog({
   expense,
   categories,
   onCategoryCreated,
+  accounts = NO_ACCOUNTS,
   onClose,
   onSaved,
 }: ExpenseFormDialogProps) {
@@ -74,13 +92,16 @@ export function ExpenseFormDialog({
     formState: { errors, isSubmitting },
   } = useForm<ExpenseFormInput, unknown, ExpenseFormValues>({
     resolver: zodResolver(expenseFormSchema),
-    defaultValues: toFormValues(expense),
+    defaultValues: toFormValues(expense, accounts),
   });
 
   // Fill the form each time the dialog opens (empty for add, the expense's values for edit).
   useEffect(() => {
-    if (open) reset(toFormValues(expense));
-  }, [open, expense, reset]);
+    if (open) reset(toFormValues(expense, accounts));
+  }, [open, expense, accounts, reset]);
+
+  // An edited expense may be paid from an account no longer offered (archived): keep it in the list.
+  const accountOptions = useMemo(() => withAccount(accounts, expense?.account), [accounts, expense]);
 
   // The list may not include a category yet (just created, still reloading): add it so the select can show it.
   const options = useMemo(() => {
@@ -97,11 +118,15 @@ export function ExpenseFormDialog({
     onClose();
   };
 
-  const onSubmit = handleSubmit(async ({ note, ...values }) => {
+  const onSubmit = handleSubmit(async ({ note, accountId, ...values }) => {
     setServerError(null);
-    const input = { ...values, note: note || null };
+    const input = { ...values, note: note || null, accountId: accountId || null };
     try {
       const saved = expense ? await expenseService.update(expense.id, input) : await expenseService.create(input);
+      if (!expense) {
+        if (accountId) localStorage.setItem(LAST_ACCOUNT_KEY, accountId);
+        else localStorage.removeItem(LAST_ACCOUNT_KEY);
+      }
       onSaved(saved);
     } catch (error) {
       setServerError(getErrorMessage(error));
@@ -177,6 +202,21 @@ export function ExpenseFormDialog({
               helperText={errors.date?.message}
               slotProps={{ inputLabel: { shrink: true } }}
             />
+            {accountOptions.length > 0 && (
+              <Controller
+                name="accountId"
+                control={control}
+                render={({ field: { ref, ...field } }) => (
+                  <AccountSelect
+                    label="Paid from (optional)"
+                    {...field}
+                    inputRef={ref}
+                    options={accountOptions}
+                    helperText="Its balance goes down (on a card: what you owe goes up)"
+                  />
+                )}
+              />
+            )}
             <TextField
               label="Note (optional)"
               multiline

@@ -2,6 +2,7 @@
 export const paths = {
   dashboard: '/',
   expenses: '/expenses',
+  income: '/income',
   categories: '/categories',
   subscriptions: '/subscriptions',
   loans: '/loans',

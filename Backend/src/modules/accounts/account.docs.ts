@@ -4,12 +4,16 @@ import {
   accountBodySchema,
   accountCreateBodySchema,
   accountIdParamsSchema,
+  activityItemSchema,
+  activityQuerySchema,
   balanceEntrySchema,
   balanceParamsSchema,
   balancesBodySchema,
+  expectedQuerySchema,
   netWorthQuerySchema,
   netWorthSchema,
   publicAccountSchema,
+  todayQuerySchema,
 } from './account.schemas.js';
 
 const tags = ['Accounts'];
@@ -28,8 +32,10 @@ registry.registerPath({
   security,
   summary: 'List my accounts',
   description:
-    'Every account with its latest balance and the one before. Open accounts first (assets, then liabilities), ' +
+    'Every account with its latest balance and the one before, and `liveBalance`: today’s, with the expenses ' +
+    'paid from it and transfers after the latest balance. Open accounts first (assets, then liabilities), ' +
     'archived ones last. Not paginated.',
+  request: { query: todayQuerySchema },
   responses: { 200: jsonResponse('All your accounts', z.array(publicAccountSchema)), 401: common[401] },
 });
 
@@ -60,6 +66,22 @@ registry.registerPath({
     'months (from the first balance entered). Past loan amounts follow their schedule.',
   request: { query: netWorthQuerySchema },
   responses: { 200: jsonResponse('Net worth', netWorthSchema), 401: common[401] },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/accounts/expected',
+  tags,
+  security,
+  summary: 'Expected balances on a day',
+  description:
+    'For each open account: the balance entered before `asOf` plus what moved since (null: none before). ' +
+    'What is entered on `asOf` minus this is money that moved without being recorded.',
+  request: { query: expectedQuerySchema },
+  responses: {
+    200: jsonResponse('Account id → expected balance', z.record(z.string(), z.number().nullable())),
+    401: common[401],
+  },
 });
 
 registry.registerPath({
@@ -131,9 +153,22 @@ registry.registerPath({
   tags,
   security,
   summary: 'Balance history of an account',
-  description: 'Every balance entered, newest first.',
+  description: 'Every balance entered, newest first, each with what was expected that day.',
   request: { params },
   responses: { 200: jsonResponse('Its balances', z.array(balanceEntrySchema)), ...common },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/accounts/{id}/activity',
+  tags,
+  security,
+  summary: 'Recent activity of an account',
+  description:
+    'Newest first: expenses paid from it, income into it, transfers in and out, and the balances entered (with ' +
+    'what they differed from what was expected), each with the balance right after it.',
+  request: { params, query: activityQuerySchema },
+  responses: { 200: jsonResponse('Its activity', z.array(activityItemSchema)), ...common },
 });
 
 registry.registerPath({

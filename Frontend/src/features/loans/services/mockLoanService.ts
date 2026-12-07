@@ -44,13 +44,16 @@ const fieldsOf = (i: LoanInput) => ({
   tenureMonths: i.tenureMonths,
   categoryId: i.categoryId,
   firstEmiDate: i.firstEmiDate,
+  accountId: i.accountId,
   note: i.note,
 });
 
 function toLoan(s: Stored): Loan {
-  const { categoryId, payments, ...rest } = s;
+  const { categoryId, accountId, payments, ...rest } = s;
   const category = mockCategoryStore.find(categoryId) ?? mockCategoryStore.find(MOCK_FALLBACK_CATEGORY_ID)!;
   const paid = Object.values(payments);
+  // The mock doesn't know accounts' names: keep the id, name it generically.
+  const account = accountId ? { id: accountId, name: 'Account', type: 'bank' } : null;
   const amountLent = s.disbursedAmount ?? s.principal;
   const preview = previewLoan(
     { ...s, principal: amountLent },
@@ -60,6 +63,7 @@ function toLoan(s: Stored): Loan {
   return {
     ...rest,
     category,
+    account,
     paidCount: paid.length,
     totalPaid: paid.reduce((sum, p) => sum + p.amount, 0),
     instalments: preview.instalments,
@@ -162,7 +166,7 @@ export const mockLoanService: LoanService = {
     write(read().filter((x) => x.id !== id));
   },
 
-  async pay(id, { amount, paidOn, note }) {
+  async pay(id, { amount, paidOn, note, accountId }) {
     await delay();
     const s = find(id);
     const loan = toLoan(s);
@@ -174,6 +178,7 @@ export const mockLoanService: LoanService = {
       categoryId: s.categoryId,
       date: paidOn,
       note: note ?? null,
+      accountId: accountId === undefined ? (s.accountId ?? null) : accountId,
     });
     const due = s.nextDueDate;
     const updated = save({

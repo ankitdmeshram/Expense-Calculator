@@ -13,6 +13,7 @@ import Typography from '@mui/material/Typography';
 import { CategoryAvatar, type CategoryRef } from '@/features/categories';
 import { useEmiActions, useLoans } from '@/features/loans';
 import { useBillActions, useSubscriptions } from '@/features/subscriptions';
+import type { AccountOption } from '@/shared/components/AccountSelect';
 import { todayISO } from '@/shared/utils/dates';
 import { dueInfo, isUpcoming } from '@/shared/utils/dueDates';
 import { formatCurrency } from '@/shared/utils/formatCurrency';
@@ -39,24 +40,31 @@ interface UpcomingPaymentsCardProps {
   loansPath: string;
   /** After something was paid or undone here, so the page's numbers can reload. */
   onChanged?: () => void;
+  /** Accounts a bill or EMI can be paid from. */
+  accountOptions?: AccountOption[];
 }
 
 /**
  * Dashboard card: subscription bills and loan EMIs that are overdue or due in the next 30 days, soonest first,
  * each with "Mark paid", plus what both cost per month.
  */
-export function UpcomingPaymentsCard({ subscriptionsPath, loansPath, onChanged }: UpcomingPaymentsCardProps) {
+export function UpcomingPaymentsCard({
+  subscriptionsPath,
+  loansPath,
+  onChanged,
+  accountOptions,
+}: UpcomingPaymentsCardProps) {
   const subscriptions = useSubscriptions();
   const loans = useLoans();
   const [today] = useState(todayISO);
   const bills = useBillActions(() => {
     subscriptions.refetch();
     onChanged?.();
-  });
+  }, accountOptions);
   const emis = useEmiActions(() => {
     loans.refetch();
     onChanged?.();
-  });
+  }, accountOptions);
 
   const activeSubs = subscriptions.data?.filter((s) => s.status === 'active') ?? [];
   const activeLoans = loans.data?.filter((l) => !l.completed) ?? [];

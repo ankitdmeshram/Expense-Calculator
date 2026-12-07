@@ -3,6 +3,7 @@ import type { Knex } from 'knex';
 import type { Db } from '../../db/knex.js';
 import type { Paginated } from '../../shared/types/pagination.js';
 import { applyConditions } from './expense.conditions.js';
+import type { AccountType } from '../accounts/account.table.js';
 import type { ExpenseRow } from './expense.table.js';
 import type { ExpenseData, ExpenseEntity, ListExpensesParams } from './expense.types.js';
 
@@ -22,6 +23,8 @@ type ExpenseWithCategoryRow = Omit<ExpenseRow, 'updated_at'> & {
   category_name: string;
   category_icon: string;
   category_color: string;
+  account_name: string | null;
+  account_type: AccountType | null;
 };
 
 const COLUMNS = [
@@ -36,6 +39,9 @@ const COLUMNS = [
   'c.name as category_name',
   'c.icon as category_icon',
   'c.color as category_color',
+  'e.account_id',
+  'a.name as account_name',
+  'a.type as account_type',
 ];
 
 const toEntity = (row: ExpenseWithCategoryRow): ExpenseEntity => ({
@@ -46,6 +52,10 @@ const toEntity = (row: ExpenseWithCategoryRow): ExpenseEntity => ({
   category: { id: row.category_id, name: row.category_name, icon: row.category_icon, color: row.category_color },
   date: row.expense_date.toISOString().slice(0, 10),
   note: row.note,
+  account:
+    row.account_id && row.account_name && row.account_type
+      ? { id: row.account_id, name: row.account_name, type: row.account_type }
+      : null,
   createdAt: row.created_at,
 });
 
@@ -54,10 +64,11 @@ type ListFilters = Omit<ListExpensesParams, 'page' | 'pageSize'>;
 /** The list filters, for the page query (`prefix` 'e.') and the count query (no alias). */
 function applyFilters(
   q: Knex.QueryBuilder,
-  { categoryId, from, to, where = [], match = 'all' }: ListFilters,
+  { categoryId, accountId, from, to, where = [], match = 'all' }: ListFilters,
   prefix: string,
 ) {
   if (categoryId) q.where(`${prefix}category_id`, categoryId);
+  if (accountId) q.where(`${prefix}account_id`, accountId);
   if (from) q.where(`${prefix}expense_date`, '>=', from);
   if (to) q.where(`${prefix}expense_date`, '<=', to);
   applyConditions(q, { conditions: where, match }, prefix);
@@ -70,11 +81,12 @@ export class KnexExpenseRepository implements ExpenseRepository {
   private withCategory(userId: string) {
     return this.db('expenses as e')
       .join('categories as c', 'c.id', 'e.category_id')
+      .leftJoin('accounts as a', 'a.id', 'e.account_id')
       .where('e.user_id', userId)
       .select<ExpenseWithCategoryRow[]>(COLUMNS);
   }
 
-  async create(userId: string, { title, amount, categoryId, date, note }: ExpenseData) {
+  async create(userId: string, { title, amount, categoryId, date, note, accountId }: ExpenseData) {
     const id = randomUUID();
     await this.db('expenses').insert({
       id,
@@ -84,6 +96,7 @@ export class KnexExpenseRepository implements ExpenseRepository {
       category_id: categoryId,
       expense_date: date,
       note,
+      account_id: accountId,
     });
     const expense = await this.findById(userId, id);
     if (!expense) throw new Error(`Expense ${id} not found after insert`);
@@ -115,13 +128,13 @@ export class KnexExpenseRepository implements ExpenseRepository {
     return { items: rows.map(toEntity), total: Number(countRow?.total ?? 0), page, pageSize };
   }
 
-  async update(userId: string, id: string, { title, amount, categoryId, date, note }: ExpenseData) {
+  async update(userId: string, id: string, { title, amount, categoryId, date, note, accountId }: ExpenseData) {
     // MySQL reports 0 changed rows when nothing changed, so check the row exists first instead.
     const own = await this.db('expenses').where({ id, user_id: userId }).first('id');
     if (!own) return null;
     await this.db('expenses')
       .where({ id, user_id: userId })
-      .update({ title, amount, category_id: categoryId, expense_date: date, note });
+      .update({ title, amount, category_id: categoryId, expense_date: date, note, account_id: accountId });
     return this.findById(userId, id);
   }
 

@@ -10,6 +10,8 @@ import '../modules/analytics/analytics.docs.js';
 import '../modules/subscriptions/subscription.docs.js';
 import '../modules/loans/loan.docs.js';
 import '../modules/accounts/account.docs.js';
+import '../modules/transfers/transfer.docs.js';
+import '../modules/incomes/income.docs.js';
 import '../modules/admin/admin.docs.js';
 
 export function buildOpenApiDocument() {

@@ -26,18 +26,19 @@ src/
 │   │   └── index.ts      # PUBLIC API — the only file others may import
 │   ├── auth/             # login/register, session, route guards (+ schemas/, context/)
 │   ├── admin/            # admin-only user management (UsersManager, adminService)
-│   ├── dashboard/        # DashboardView: stat cards + ECharts charts, analyticsService. Cards, bars, categories link to the filtered Expenses list; recent rows open the edit dialog; UpcomingPaymentsCard merges subscription bills and loan EMIs; NetWorthCard comes from accounts
-│   ├── subscriptions/    # SubscriptionsView, useBillActions (pay/skip/undo + Undo snackbar), subscriptionService
-│   ├── accounts/         # AccountsView (net worth, trend, what you own/owe incl. loans), UpdateBalancesDialog (all balances on one date), AccountHistoryDialog, NetWorthCard (dashboard)
-│   ├── loans/            # LoansView, LoanFormDialog (live EMI + preview), LoanScheduleDialog, useEmiActions, amortization (copy of the backend's)
+│   ├── dashboard/        # DashboardView: stat cards + ECharts charts, analyticsService. Cards, bars, categories link to the filtered Expenses list; recent rows open the edit dialog; UpcomingPaymentsCard merges subscription bills and loan EMIs; NetWorthCard comes from accounts, CashFlowCard from income
+│   ├── income/           # IncomeView (period + source filters, by source, "Add again" a month later), IncomeFormDialog, incomeService, CashFlowCard (dashboard)
+│   ├── subscriptions/    # SubscriptionsView, useBillActions (pay/skip/undo + Undo snackbar), subscriptionService; a default "Pays from" account
+│   ├── accounts/         # AccountsView (net worth, trend, what you own/owe incl. loans), UpdateBalancesDialog (all balances on one date, prefilled with live balances, shows what's unrecorded), AccountHistoryDialog (one timeline: expenses, income, transfers, balances entered, with the running balance; plus the balances table), TransferDialog (move money, pay a card bill), transferService, useAccountOptions (open accounts for "Paid from" / "Received in" in forms; pages pass them down, since expenses, income, subscriptions and loans must not import accounts), NetWorthCard (dashboard)
+│   ├── loans/            # LoansView, LoanFormDialog (live EMI + preview), LoanScheduleDialog, useEmiActions, amortization (copy of the backend's); a default "EMIs paid from" account
 │   ├── categories/       # CategoriesView, CategoryFormDialog, CategoryChip/Avatar/Icon, categoryService (HTTP + mock)
-│   ├── expenses/         # ExpensesView (category + period filters, kept in the URL: ?category=&from=&to=; build links with expenseFiltersSearch), ExpenseFormDialog (add/edit), DeleteExpenseDialog, expenseService
+│   ├── expenses/         # ExpensesView (category + period filters, kept in the URL: ?category=&from=&to=; build links with expenseFiltersSearch), ExpenseFormDialog (add/edit; optional "Paid from" account, given as `accounts` by the page because expenses can't import accounts (accounts → loans → expenses), and the last one used is remembered), DeleteExpenseDialog, expenseService
 │   └── dashboard/        # same shape
 ├── services/
 │   ├── http/             # httpClient: fetch wrapper, adds Bearer token, HttpError
 │   └── storage/          # tokenStorage (localStorage)
 └── shared/               # Reusable, domain-agnostic building blocks
-    ├── components/       # PageHeader, SummaryCard, EChart (the only ECharts wrapper), PeriodSelect (preset periods + custom range dialog), …
+    ├── components/       # PageHeader, SummaryCard, EChart (the only ECharts wrapper), PeriodSelect (preset periods + custom range dialog), AccountSelect (pick an account or none; `AccountOption`, `withAccount`), …
     ├── hooks/
     ├── utils/            # formatCurrency, dateRange (calendar-date helpers), dueDates (monthly schedules, "in 3 days"), …
     ├── constants/

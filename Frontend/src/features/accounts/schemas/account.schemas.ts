@@ -53,3 +53,23 @@ export const balancesFormSchema = z.object({
 });
 export type BalancesFormInput = z.input<typeof balancesFormSchema>;
 export type BalancesFormValues = z.output<typeof balancesFormSchema>;
+
+/** "Move money" between two of your accounts. */
+export const transferFormSchema = z
+  .object({
+    fromAccountId: z.string().min(1, 'Pick an account'),
+    toAccountId: z.string().min(1, 'Pick an account'),
+    amount: z
+      .string()
+      .trim()
+      .transform((v) => v.replace(/,/g, ''))
+      .refine((v) => /^\d+(\.\d{1,2})?$/.test(v), 'Enter an amount like 5000 or 99.50')
+      .transform(Number)
+      .refine((n) => n > 0, 'Amount must be more than 0')
+      .refine((n) => n <= MAX, 'Too large'),
+    date: dateField,
+    note: z.string().trim().max(500, 'Note is too long'),
+  })
+  .refine((v) => v.fromAccountId !== v.toAccountId, { path: ['toAccountId'], message: 'Pick a different account' });
+export type TransferFormInput = z.input<typeof transferFormSchema>;
+export type TransferFormValues = z.output<typeof transferFormSchema>;

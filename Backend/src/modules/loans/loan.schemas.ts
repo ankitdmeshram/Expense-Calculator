@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CATEGORY_ID_PATTERN, categoryRefSchema } from '../categories/category.schemas.js';
 import { amountSchema } from '../expenses/expense.schemas.js';
+import { paidFromSchema, payFromSchema } from '../subscriptions/subscription.schemas.js';
 import { LOAN_TYPES, MAX_ANNUAL_RATE, MAX_TENURE_MONTHS } from './loan.types.js';
 
 const noteSchema = z
@@ -53,6 +54,7 @@ export const loanBodySchema = z
       .max(MAX_TENURE_MONTHS, 'More than the tenure')
       .default(0)
       .meta({ example: 23, description: 'EMIs already paid; the next one is the one to pay' }),
+    accountId: payFromSchema.meta({ description: 'EMIs are paid from this account by default (optional)' }),
     note: noteSchema.meta({ example: 'Account no. ending 4821' }),
   })
   .meta({ id: 'LoanRequest' });
@@ -62,6 +64,7 @@ export const loanPayBodySchema = z
   .object({
     amount: amountSchema.meta({ example: 21696 }),
     paidOn: z.iso.date('Use the format YYYY-MM-DD').meta({ example: '2026-12-05', description: 'The expense date' }),
+    accountId: paidFromSchema,
     note: noteSchema,
   })
   .meta({ id: 'LoanPaymentRequest' });
@@ -84,6 +87,10 @@ export const publicLoanSchema = z
     startDate: z.iso.date().meta({ description: 'First EMI tracked in the app' }),
     nextDueDate: z.iso.date().meta({ description: 'The next unpaid EMI (past the last one once repaid)' }),
     note: z.string().nullable(),
+    account: z
+      .object({ id: z.uuid(), name: z.string(), type: z.string() })
+      .nullable()
+      .meta({ description: 'EMIs are paid from this account by default' }),
     paidCount: z.int().meta({ description: 'EMIs paid through the app' }),
     totalPaid: z.number(),
     instalments: z.int().meta({ description: 'EMIs in the schedule' }),

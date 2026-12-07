@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import type { Db } from '../../db/knex.js';
 import type { AccountBalanceRow, AccountRow } from './account.table.js';
-import type { AccountData, AccountEntity, BalanceEntry } from './account.types.js';
+import type { AccountData, AccountEntity, BalanceEntry, Flow, TimedFlowItem } from './account.types.js';
 
 /** Every method is scoped to one user. Null/false: not found or someone else's. */
 export interface AccountRepository {
@@ -20,7 +20,13 @@ export interface AccountRepository {
   /** Enters each balance on `asOf`, replacing one already entered for that account on that day. */
   saveBalances(entries: BalanceEntry[]): Promise<void>;
   deleteBalance(userId: string, accountId: string, asOf: string): Promise<boolean>;
+  /** Every movement of money in the user's accounts (expenses paid from one, income, transfers), oldest first. */
+  flows(userId: string): Promise<Flow[]>;
+  /** Every movement of one account (expenses, income, transfers), newest first (same day: latest added first). */
+  movementsOf(userId: string, accountId: string): Promise<TimedFlowItem[]>;
 }
+
+const isoDay = (d: Date) => d.toISOString().slice(0, 10);
 
 const isoDate = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -41,6 +47,7 @@ const toEntry = (r: AccountBalanceRow): BalanceEntry => ({
   asOf: isoDate(r.as_of),
   balance: Number(r.balance),
   note: r.note,
+  enteredAt: r.updated_at,
 });
 
 const toColumns = (d: AccountData) => ({
@@ -121,6 +128,141 @@ export class KnexAccountRepository implements AccountRepository {
       )
       .onConflict(['account_id', 'as_of'])
       .merge(['balance', 'note']);
+  }
+
+  async flows(userId: string) {
+    const [expenses, incomes, transfers] = await Promise.all([
+      this.db('expenses')
+        .where('user_id', userId)
+        .whereNotNull('account_id')
+        .select<{ account_id: string; expense_date: Date; amount: string; created_at: Date }[]>(
+          'account_id',
+          'expense_date',
+          'amount',
+          'created_at',
+        ),
+      this.db('incomes')
+        .where('user_id', userId)
+        .whereNotNull('account_id')
+        .select<{ account_id: string; income_date: Date; amount: string; created_at: Date }[]>(
+          'account_id',
+          'income_date',
+          'amount',
+          'created_at',
+        ),
+      this.db('transfers')
+        .where('user_id', userId)
+        .select<
+          { from_account_id: string; to_account_id: string; transfer_date: Date; amount: string; created_at: Date }[]
+        >('from_account_id', 'to_account_id', 'transfer_date', 'amount', 'created_at'),
+    ]);
+    const flows: Flow[] = [
+      ...expenses.map((e) => ({
+        accountId: e.account_id,
+        date: isoDay(e.expense_date),
+        delta: -Number(e.amount),
+        at: e.created_at,
+      })),
+      ...incomes.map((i) => ({
+        accountId: i.account_id,
+        date: isoDay(i.income_date),
+        delta: Number(i.amount),
+        at: i.created_at,
+      })),
+      ...transfers.flatMap((t) => [
+        { accountId: t.from_account_id, date: isoDay(t.transfer_date), delta: -Number(t.amount), at: t.created_at },
+        { accountId: t.to_account_id, date: isoDay(t.transfer_date), delta: Number(t.amount), at: t.created_at },
+      ]),
+    ];
+    return flows.sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  async movementsOf(userId: string, accountId: string) {
+    const [expenses, incomes, transfers] = await Promise.all([
+      this.db('expenses as e')
+        .join('categories as c', 'c.id', 'e.category_id')
+        .where({ 'e.user_id': userId, 'e.account_id': accountId })
+        .orderBy([
+          { column: 'e.expense_date', order: 'desc' },
+          { column: 'e.created_at', order: 'desc' },
+        ])
+        .select<
+          { id: string; title: string; amount: string; expense_date: Date; category: string; created_at: Date }[]
+        >('e.id', 'e.title', 'e.amount', 'e.expense_date', 'c.name as category', 'e.created_at'),
+      this.db('incomes')
+        .where({ user_id: userId, account_id: accountId })
+        .select<{ id: string; title: string; amount: string; income_date: Date; source: string; created_at: Date }[]>(
+          'id',
+          'title',
+          'amount',
+          'income_date',
+          'source',
+          'created_at',
+        ),
+      this.db('transfers as t')
+        .join('accounts as fa', 'fa.id', 't.from_account_id')
+        .join('accounts as ta', 'ta.id', 't.to_account_id')
+        .where('t.user_id', userId)
+        .where((w) => w.where('t.from_account_id', accountId).orWhere('t.to_account_id', accountId))
+        .orderBy([
+          { column: 't.transfer_date', order: 'desc' },
+          { column: 't.created_at', order: 'desc' },
+        ])
+        .select<
+          {
+            id: string;
+            from_account_id: string;
+            from_name: string;
+            to_name: string;
+            amount: string;
+            transfer_date: Date;
+            note: string | null;
+            created_at: Date;
+          }[]
+        >(
+          't.id',
+          't.from_account_id',
+          'fa.name as from_name',
+          'ta.name as to_name',
+          't.amount',
+          't.transfer_date',
+          't.note',
+          't.created_at',
+        ),
+    ]);
+    const items: TimedFlowItem[] = [
+      ...expenses.map((e) => ({
+        kind: 'expense' as const,
+        id: e.id,
+        date: isoDay(e.expense_date),
+        title: e.title,
+        amount: Number(e.amount),
+        detail: e.category,
+        at: e.created_at,
+      })),
+      ...incomes.map((i) => ({
+        kind: 'income' as const,
+        id: i.id,
+        date: isoDay(i.income_date),
+        title: i.title,
+        amount: Number(i.amount),
+        detail: i.source,
+        at: i.created_at,
+      })),
+      ...transfers.map((t) => {
+        const out = t.from_account_id === accountId;
+        return {
+          kind: out ? ('transfer_out' as const) : ('transfer_in' as const),
+          id: t.id,
+          date: isoDay(t.transfer_date),
+          title: out ? t.to_name : t.from_name,
+          amount: Number(t.amount),
+          detail: t.note,
+          at: t.created_at,
+        };
+      }),
+    ];
+    return items.sort((a, b) => b.date.localeCompare(a.date) || b.at.getTime() - a.at.getTime());
   }
 
   async deleteBalance(userId: string, accountId: string, asOf: string) {

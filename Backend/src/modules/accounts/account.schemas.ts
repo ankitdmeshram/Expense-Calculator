@@ -66,6 +66,18 @@ export const balancesBodySchema = z
 export const accountIdParamsSchema = z.object({ id: z.uuid('Invalid account id') });
 export const balanceParamsSchema = z.object({ id: z.uuid('Invalid account id'), date: balanceDateSchema });
 
+export const todayQuerySchema = z.object({
+  today: balanceDateSchema.optional().meta({ description: 'The user’s today (default: the server’s)' }),
+});
+
+export const expectedQuerySchema = z.object({
+  asOf: balanceDateSchema.meta({ example: '2026-12-31', description: 'The day balances are being entered for' }),
+});
+
+export const activityQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+});
+
 export const netWorthQuerySchema = z.object({
   months: z.coerce.number().int().min(1).max(120).default(12),
   today: balanceDateSchema.optional().meta({ description: 'The user’s today (default: the server’s)' }),
@@ -86,6 +98,12 @@ export const publicAccountSchema = z
     previousBalance: z.number().nullable(),
     previousDate: z.iso.date().nullable(),
     entries: z.int(),
+    liveBalance: z.number().nullable().meta({
+      description: 'Today: the latest balance plus expenses paid from it and transfers after that day',
+    }),
+    since: z
+      .object({ moneyIn: z.number(), moneyOut: z.number(), count: z.int() })
+      .meta({ description: 'What moved after balanceDate' }),
     createdAt: z.iso.datetime(),
   })
   .meta({ id: 'Account' });
@@ -96,8 +114,35 @@ export const balanceEntrySchema = z
     asOf: z.iso.date(),
     balance: z.number(),
     note: z.string().nullable(),
+    expected: z
+      .number()
+      .nullable()
+      .meta({ description: 'The balance before plus what moved in between; null for the first' }),
   })
   .meta({ id: 'BalanceEntry' });
+
+export const activityItemSchema = z
+  .object({
+    kind: z.enum(['expense', 'income', 'transfer_in', 'transfer_out', 'balance']),
+    id: z.string().meta({ description: 'The expense’s, income’s or transfer’s id; for a balance entered, its date' }),
+    date: z.iso.date(),
+    title: z.string().meta({ description: 'The expense’s or income’s title, or the other account’s name' }),
+    amount: z.number().meta({ description: 'For a balance entered: the balance' }),
+    detail: z
+      .string()
+      .nullable()
+      .meta({ description: 'Expense: its category. Income: its source. Transfer or balance: its note.' }),
+    balanceAfter: z
+      .number()
+      .nullable()
+      .meta({ description: 'The balance right after it (liability: owed); null before the first balance' }),
+    unrecorded: z
+      .number()
+      .nullable()
+      .optional()
+      .meta({ description: 'Balance entered: it minus what was expected (null for the first one)' }),
+  })
+  .meta({ id: 'AccountActivity' });
 
 const pointShape = {
   date: z.iso.date(),

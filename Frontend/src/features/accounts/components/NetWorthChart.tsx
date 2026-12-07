@@ -16,12 +16,25 @@ interface NetWorthChartProps {
   label?: string;
 }
 
+/**
+ * Digits the axis labels need to tell ticks apart: ₹6.95L and ₹6.97L, not ₹7L four times, when the line moves
+ * little next to its size. (en-IN compact units: K, L, Cr.)
+ */
+function axisDigits(values: number[]) {
+  const spread = Math.max(...values) - Math.min(...values);
+  const top = Math.max(...values.map(Math.abs));
+  if (!(spread > 0) || top < 1000) return 1;
+  const unit = top >= 1e7 ? 1e7 : top >= 1e5 ? 1e5 : 1e3;
+  return Math.min(3, Math.max(1, Math.ceil(-Math.log10(spread / 4 / unit))));
+}
+
 /** Net worth at each month end (and today) as a line, with assets and liabilities in the tooltip. */
 export function NetWorthChart({ history, height, compact, label }: NetWorthChartProps) {
   const theme = useChartTheme();
 
-  const option = useMemo<EChartsOption>(
-    () => ({
+  const option = useMemo<EChartsOption>(() => {
+    const digits = axisDigits(history.map((p) => p.netWorth));
+    return {
       grid: compact
         ? { left: 2, right: 2, top: 6, bottom: 2 }
         : { left: 4, right: 12, top: 12, bottom: 4, outerBoundsMode: 'same', outerBoundsContain: 'axisLabel' },
@@ -39,7 +52,10 @@ export function NetWorthChart({ history, height, compact, label }: NetWorthChart
         show: !compact,
         scale: true, // net worth rarely starts near 0: show the change, not the whole height
         splitNumber: 4,
-        axisLabel: { color: theme.textSecondary, formatter: (v: number) => formatCompactCurrency(v) },
+        axisLabel: {
+          color: theme.textSecondary,
+          formatter: (v: number) => formatCompactCurrency(v, undefined, undefined, digits),
+        },
         splitLine: { lineStyle: { color: theme.divider, type: 'dashed' } },
       },
       tooltip: {
@@ -81,9 +97,8 @@ export function NetWorthChart({ history, height, compact, label }: NetWorthChart
           },
         },
       ],
-    }),
-    [history, theme, compact, label],
-  );
+    };
+  }, [history, theme, compact, label]);
 
   return (
     <EChart option={option} height={height} ariaLabel={label ? `Its ${label} over time` : 'Net worth over time'} />

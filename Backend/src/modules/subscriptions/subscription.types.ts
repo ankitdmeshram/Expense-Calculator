@@ -1,4 +1,5 @@
 import type { CategoryRef } from '../categories/category.types.js';
+import type { AccountRef } from '../expenses/expense.types.js';
 import type { SubscriptionStatus } from './subscription.table.js';
 
 export type { SubscriptionStatus };
@@ -19,6 +20,8 @@ export interface SubscriptionEntity {
   nextDueDate: string;
   status: SubscriptionStatus;
   note: string | null;
+  /** The account bills are paid from by default; null: not tracked. */
+  account: AccountRef | null;
   /** Bills paid through the app, and their total. */
   paidCount: number;
   totalPaid: number;
@@ -35,6 +38,7 @@ export interface SubscriptionData {
   categoryId: string;
   intervalMonths: number;
   nextDueDate: string;
+  accountId: string | null;
   note: string | null;
 }
 

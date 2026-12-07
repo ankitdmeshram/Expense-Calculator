@@ -12,6 +12,7 @@ import Typography from '@mui/material/Typography';
 import AccountBalanceWalletOutlined from '@mui/icons-material/AccountBalanceWalletOutlined';
 import AddIcon from '@mui/icons-material/Add';
 import ExpandMore from '@mui/icons-material/ExpandMore';
+import SwapHorizOutlined from '@mui/icons-material/SwapHorizOutlined';
 import TrendingDownOutlined from '@mui/icons-material/TrendingDownOutlined';
 import TrendingUpOutlined from '@mui/icons-material/TrendingUpOutlined';
 import UpdateOutlined from '@mui/icons-material/UpdateOutlined';
@@ -25,13 +26,14 @@ import { getErrorMessage } from '@/shared/utils/getErrorMessage';
 import { useAccounts } from '../hooks/useAccounts';
 import { useNetWorth } from '../hooks/useNetWorth';
 import { accountService } from '../services/accountService';
-import type { Account } from '../types/account.types';
-import { isStale, total } from '../utils/accounts';
+import type { Account, Transfer } from '../types/account.types';
+import { isStale, payLabel, total } from '../utils/accounts';
 import { AccountFormDialog } from './AccountFormDialog';
 import { AccountHistoryDialog } from './AccountHistoryDialog';
 import { AccountListCard, type LoanLine } from './AccountListCard';
 import { DeleteAccountDialog } from './DeleteAccountDialog';
 import { NetWorthChart } from './NetWorthChart';
+import { TransferDialog, type TransferPreset } from './TransferDialog';
 import { UpdateBalancesDialog } from './UpdateBalancesDialog';
 
 /** "+₹12,500 since 30 Nov" */
@@ -56,6 +58,8 @@ export function AccountsView({ loansPath }: AccountsViewProps) {
   const [deleting, setDeleting] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  /** The "Move money" dialog: a new transfer (maybe preset, e.g. paying a card), or one being edited. */
+  const [moving, setMoving] = useState<{ preset?: TransferPreset; transfer?: Transfer } | null>(null);
 
   const reload = () => {
     accounts.refetch();
@@ -65,12 +69,19 @@ export function AccountsView({ loansPath }: AccountsViewProps) {
   const all = accounts.data;
   const open = useMemo(() => all?.filter((a) => !a.archivedAt) ?? [], [all]);
   const archived = all?.filter((a) => a.archivedAt) ?? [];
+  // An edited transfer may involve an archived account: offer it too, so the form can show it.
+  const transferAccounts = useMemo(() => {
+    const t = moving?.transfer;
+    const extra = t ? (all ?? []).filter((a) => a.archivedAt && (a.id === t.from.id || a.id === t.to.id)) : [];
+    return [...open, ...extra];
+  }, [open, all, moving]);
   const owned = open.filter((a) => a.kind === 'asset');
   const owedAccounts = open.filter((a) => a.kind === 'liability');
   const loanLines: LoanLine[] = (loans.data ?? [])
     .filter((l) => !l.completed)
     .map((l) => ({ id: l.id, name: l.name, outstanding: l.outstanding, emi: l.nextAmount ?? l.emi }));
-  const sumOf = (list: Account[]) => total(list.filter((a) => a.includeInNetWorth).map((a) => a.balance ?? 0));
+  const sumOf = (list: Account[]) =>
+    total(list.filter((a) => a.includeInNetWorth).map((a) => a.liveBalance ?? a.balance ?? 0));
   const stale = open.filter((a) => isStale(a, today));
 
   const nw = netWorth.data;
@@ -105,13 +116,32 @@ export function AccountsView({ loansPath }: AccountsViewProps) {
     },
     onRestore: (a: Account) => void run(() => accountService.restore(a.id), `Restored “${a.name}”`),
     onDelete: setToDelete,
+    onMove: (a: Account) =>
+      setMoving({ preset: a.kind === 'liability' ? { toAccountId: a.id } : { fromAccountId: a.id } }),
+    onPay: (a: Account) => {
+      // From the first bank account (the usual way bills are paid), the whole amount owed.
+      const bank = open.find((x) => x.type === 'bank');
+      setMoving({
+        preset: {
+          title: payLabel(a),
+          fromAccountId: bank?.id,
+          toAccountId: a.id,
+          amount: a.liveBalance && a.liveBalance > 0 ? a.liveBalance : undefined,
+        },
+      });
+    },
   };
 
   const headerActions = (
-    <Stack direction="row" spacing={1}>
+    <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
       <Button variant="outlined" startIcon={<AddIcon />} onClick={() => setEditing('new')}>
         Add account
       </Button>
+      {open.length > 1 && (
+        <Button variant="outlined" startIcon={<SwapHorizOutlined />} onClick={() => setMoving({})}>
+          Move money
+        </Button>
+      )}
       {open.length > 0 && (
         <Button variant="contained" startIcon={<UpdateOutlined />} onClick={() => setUpdating(open)}>
           Update balances
@@ -321,7 +351,23 @@ export function AccountsView({ loansPath }: AccountsViewProps) {
         account={viewing}
         onClose={() => setViewing(null)}
         onUpdate={(a) => setUpdating([a])}
+        onEditTransfer={(transfer) => setMoving({ transfer })}
         onChanged={reload}
+      />
+      <TransferDialog
+        open={moving !== null}
+        accounts={transferAccounts}
+        transfer={moving?.transfer}
+        preset={moving?.preset}
+        onClose={() => setMoving(null)}
+        onSaved={(t) => {
+          setNotice(
+            `${moving?.transfer ? 'Saved' : 'Moved'} ${formatCurrency(t.amount)} from ${t.from.name} to ${t.to.name}`,
+          );
+          setMoving(null);
+          setViewing(null);
+          reload();
+        }}
       />
       <DeleteAccountDialog
         account={toDelete}

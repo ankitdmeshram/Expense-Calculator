@@ -29,6 +29,7 @@ export const router = createBrowserRouter([
         children: [
           { path: paths.dashboard, lazy: async () => ({ Component: (await import('@/pages/DashboardPage')).default }) },
           { path: paths.expenses, lazy: async () => ({ Component: (await import('@/pages/ExpensesPage')).default }) },
+          { path: paths.income, lazy: async () => ({ Component: (await import('@/pages/IncomePage')).default }) },
           {
             path: paths.categories,
             lazy: async () => ({ Component: (await import('@/pages/CategoriesPage')).default }),

@@ -120,6 +120,8 @@ function AccountRow({ account, today, ...actions }: AccountActions & { account: 
   const days = daysSinceUpdate(account, today);
   const stale = !account.archivedAt && (days ?? Infinity) > STALE_DAYS;
   const change = changeOf(account);
+  const moved = account.since.count > 0;
+  const shown = account.liveBalance ?? account.balance;
   // Up is good for what you own, bad for what you owe.
   const good = change !== null && change !== 0 && change > 0 === (account.kind === 'asset');
   const details = [
@@ -148,16 +150,26 @@ function AccountRow({ account, today, ...actions }: AccountActions & { account: 
         </Box>
         <Box sx={{ textAlign: 'right' }}>
           <Typography variant="body2" sx={{ fontWeight: 600, whiteSpace: 'nowrap' }}>
-            {account.balance === null ? '—' : formatCurrency(account.balance)}
+            {shown === null ? '—' : formatCurrency(shown)}
           </Typography>
           <Typography
             variant="caption"
             component="div"
             noWrap
-            title={account.balanceDate ? `Balance on ${formatDate(account.balanceDate)}` : undefined}
+            title={
+              account.balanceDate
+                ? [
+                    `${formatCurrency(account.balance ?? 0)} entered on ${formatDate(account.balanceDate)}`,
+                    account.since.moneyOut ? `${formatCurrency(account.since.moneyOut)} out since` : null,
+                    account.since.moneyIn ? `${formatCurrency(account.since.moneyIn)} in since` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(', ')
+                : undefined
+            }
             sx={{ color: stale ? 'warning.main' : 'text.secondary', fontWeight: stale ? 600 : 400 }}
           >
-            {change !== null && change !== 0 && !stale && (
+            {change !== null && change !== 0 && !stale && !moved && (
               // Phones: no room; the history has it.
               <Box
                 component="span"
@@ -166,7 +178,13 @@ function AccountRow({ account, today, ...actions }: AccountActions & { account: 
                 {change > 0 ? '▲' : '▼'} {formatCurrency(Math.abs(change))}
               </Box>
             )}
-            {days === null ? 'No balance' : stale ? `Updated ${updatedAgo(days)}` : formatDate(account.balanceDate!)}
+            {days === null
+              ? 'No balance'
+              : stale
+                ? `Updated ${updatedAgo(days)}`
+                : moved
+                  ? `${formatDate(account.balanceDate!)} + ${account.since.count} ${account.since.count === 1 ? 'entry' : 'entries'}`
+                  : formatDate(account.balanceDate!)}
           </Typography>
         </Box>
         <Box />

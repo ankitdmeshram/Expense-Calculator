@@ -17,6 +17,7 @@ export const subscriptionFormSchema = z.object({
   categoryId: z.string().min(1, 'Pick a category'),
   intervalMonths: z.coerce.number<string>().int().min(1).max(36),
   nextDueDate: z.iso.date('Pick a date'),
+  accountId: z.string(),
   note: z.string().trim().max(500, 'Note is too long'),
 });
 export type SubscriptionFormInput = z.input<typeof subscriptionFormSchema>;
@@ -25,6 +26,7 @@ export type SubscriptionFormValues = z.output<typeof subscriptionFormSchema>;
 export const paymentFormSchema = z.object({
   amount,
   paidOn: z.iso.date('Pick a date'),
+  accountId: z.string(),
   note: z.string().trim().max(500, 'Note is too long'),
 });
 export type PaymentFormInput = z.input<typeof paymentFormSchema>;

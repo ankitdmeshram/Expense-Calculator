@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Snackbar from '@mui/material/Snackbar';
+import type { AccountOption } from '@/shared/components/AccountSelect';
 import { formatDate } from '@/shared/utils/formatDate';
 import { getErrorMessage } from '@/shared/utils/getErrorMessage';
 import { PayDialog } from '../components/PayDialog';
@@ -19,9 +20,13 @@ const STATUS_DONE: Record<SubscriptionStatus, string> = { active: 'Resumed', pau
 
 /**
  * Pay / skip / undo / pause / resume / cancel for subscriptions, with the "Mark paid" dialog and a
- * message (with Undo) afterwards. Render `elements` once; `onChanged` runs after anything changed.
+ * message (with Undo) afterwards. Render `elements` once; `onChanged` runs after anything changed. `accounts`: what
+ * "Mark paid" offers to pay from.
  */
-export function useBillActions(onChanged: () => void): {
+export function useBillActions(
+  onChanged: () => void,
+  accounts?: AccountOption[],
+): {
   pay: (s: Subscription) => void;
   skip: (s: Subscription) => void;
   undo: (s: Subscription) => void;
@@ -73,6 +78,7 @@ export function useBillActions(onChanged: () => void): {
     <>
       <PayDialog
         subscription={paying}
+        accounts={accounts}
         onClose={() => setPaying(null)}
         onPaid={({ subscription }) => {
           setPaying(null);

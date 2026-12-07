@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
@@ -11,6 +11,7 @@ import DialogTitle from '@mui/material/DialogTitle';
 import InputAdornment from '@mui/material/InputAdornment';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
+import { AccountSelect, type AccountOption } from '@/shared/components/AccountSelect';
 import { todayISO } from '@/shared/utils/dates';
 import { currencySymbol } from '@/shared/utils/formatCurrency';
 import { formatDate } from '@/shared/utils/formatDate';
@@ -22,21 +23,27 @@ import type { PaymentResult, Subscription } from '../types/subscription.types';
 const toFormValues = (s: Subscription | null): PaymentFormInput => ({
   amount: s ? (Number.isInteger(s.amount) ? String(s.amount) : s.amount.toFixed(2)) : '',
   paidOn: todayISO(),
+  accountId: s?.account?.id ?? '',
   note: '',
 });
+
+const NO_ACCOUNTS: AccountOption[] = [];
 
 interface PayDialogProps {
   /** The subscription whose next bill is being paid; null keeps the dialog closed. */
   subscription: Subscription | null;
+  /** Accounts it can be paid from (open ones). None: the field is hidden and the default account is used. */
+  accounts?: AccountOption[];
   onClose: () => void;
   onPaid: (result: PaymentResult) => void;
 }
 
 /** "Mark paid": confirm the amount (prices change) and the date; records it as an expense. */
-export function PayDialog({ subscription, onClose, onPaid }: PayDialogProps) {
+export function PayDialog({ subscription, accounts = NO_ACCOUNTS, onClose, onPaid }: PayDialogProps) {
   const [serverError, setServerError] = useState<string | null>(null);
   const {
     register,
+    control,
     handleSubmit,
     reset,
     formState: { errors, isSubmitting },
@@ -55,11 +62,13 @@ export function PayDialog({ subscription, onClose, onPaid }: PayDialogProps) {
     onClose();
   };
 
-  const onSubmit = handleSubmit(async ({ note, ...values }) => {
+  const onSubmit = handleSubmit(async ({ note, accountId, ...values }) => {
     if (!subscription) return;
     setServerError(null);
+    // No accounts offered: leave it out, so the subscription's own account is used.
+    const from = accounts.length ? { accountId: accountId || null } : {};
     try {
-      const result = await subscriptionService.pay(subscription.id, { ...values, note: note || null });
+      const result = await subscriptionService.pay(subscription.id, { ...values, ...from, note: note || null });
       setServerError(null);
       onPaid(result);
     } catch (error) {
@@ -102,6 +111,15 @@ export function PayDialog({ subscription, onClose, onPaid }: PayDialogProps) {
                 slotProps={{ inputLabel: { shrink: true } }}
               />
             </Stack>
+            {accounts.length > 0 && (
+              <Controller
+                name="accountId"
+                control={control}
+                render={({ field: { ref, ...field } }) => (
+                  <AccountSelect label="Paid from" {...field} inputRef={ref} options={accounts} />
+                )}
+              />
+            )}
             <TextField
               label="Note (optional)"
               {...register('note')}

@@ -18,6 +18,7 @@ import { useTheme } from '@mui/material/styles';
 import { todayISO } from '@/shared/utils/dates';
 import { currencySymbol, formatCurrency } from '@/shared/utils/formatCurrency';
 import { formatDate } from '@/shared/utils/formatDate';
+import { useQuery } from '@/shared/hooks/useQuery';
 import { getErrorMessage } from '@/shared/utils/getErrorMessage';
 import { balancesFormSchema, type BalancesFormInput, type BalancesFormValues } from '../schemas/account.schemas';
 import { accountService } from '../services/accountService';
@@ -27,9 +28,15 @@ import { AccountAvatar } from './AccountAvatar';
 
 const toFormValues = (accounts: Account[]): BalancesFormInput => ({
   asOf: todayISO(),
-  // Prefilled with the latest balance: change only what changed.
-  entries: accounts.map((a) => ({ accountId: a.id, balance: a.balance === null ? '' : moneyText(a.balance) })),
+  // Prefilled with today's balance (the latest entered plus what moved since): change only what's different.
+  entries: accounts.map((a) => {
+    const now = a.liveBalance ?? a.balance;
+    return { accountId: a.id, balance: now === null ? '' : moneyText(now) };
+  }),
 });
+
+/** "+₹1,240" / "−₹1,240" */
+const signed = (n: number) => `${n > 0 ? '+' : '−'}${formatCurrency(Math.abs(n))}`;
 
 /** The typed balance as a number, or null while it isn't one. */
 const parse = (text: string | undefined) => {
@@ -65,6 +72,12 @@ export function UpdateBalancesDialog({ open, accounts, onClose, onSaved }: Updat
   });
   const { fields } = useFieldArray({ control, name: 'entries' });
   const typed = useWatch({ control, name: 'entries' });
+  const asOf = useWatch({ control, name: 'asOf' });
+  // What each account should hold on that day (balance before it + what moved since), to show what wasn't recorded.
+  const validDate = /^\d{4}-\d{2}-\d{2}$/.test(asOf ?? '') && asOf >= '1900-01-01';
+  const { data: expected } = useQuery(`expected:${open && validDate ? asOf : ''}`, (signal) =>
+    open && validDate ? accountService.expected(asOf, signal) : Promise.resolve({} as Record<string, number | null>),
+  );
 
   useEffect(() => {
     if (open) reset(toFormValues(accounts));
@@ -95,7 +108,7 @@ export function UpdateBalancesDialog({ open, accounts, onClose, onSaved }: Updat
   const changed = fields.filter((_, i) => {
     const account = accounts[i];
     const value = parse(typed?.[i]?.balance);
-    return account && value !== null && value !== account.balance;
+    return account && value !== null && value !== (account.liveBalance ?? account.balance);
   }).length;
 
   return (
@@ -116,8 +129,8 @@ export function UpdateBalancesDialog({ open, accounts, onClose, onSaved }: Updat
             />
             {!single && (
               <Typography variant="body2" color="text.secondary">
-                Each one starts at its latest balance: change the ones that changed. All are saved as of this date, so
-                unchanged ones count as up to date.
+                Each one starts at what the app expects today: the latest balance plus the expenses and transfers since.
+                Check them against your bank app and change the ones that differ; all are saved as of this date.
               </Typography>
             )}
             <Stack divider={<Divider flexItem />} spacing={1.5}>
@@ -126,8 +139,8 @@ export function UpdateBalancesDialog({ open, accounts, onClose, onSaved }: Updat
                 if (!account) return null;
                 const owed = account.kind === 'liability';
                 const value = parse(typed?.[i]?.balance);
-                const diff =
-                  value !== null && account.balance !== null ? Math.round((value - account.balance) * 100) / 100 : 0;
+                const exp = expected?.[account.id] ?? null;
+                const diff = value !== null && exp !== null ? Math.round((value - exp) * 100) / 100 : 0;
                 const error = errors.entries?.[i]?.balance?.message;
                 return (
                   <Stack
@@ -144,7 +157,11 @@ export function UpdateBalancesDialog({ open, accounts, onClose, onSaved }: Updat
                         </Typography>
                         <Typography variant="caption" color="text.secondary" component="div" noWrap>
                           {account.balanceDate
-                            ? `${formatCurrency(account.balance ?? 0)} on ${formatDate(account.balanceDate)}`
+                            ? `${formatCurrency(account.balance ?? 0)} on ${formatDate(account.balanceDate)}${
+                                account.since.count
+                                  ? ` + ${account.since.count} ${account.since.count === 1 ? 'entry' : 'entries'}`
+                                  : ''
+                              }`
                             : ACCOUNT_TYPES[account.type].label}
                         </Typography>
                       </Box>
@@ -155,8 +172,7 @@ export function UpdateBalancesDialog({ open, accounts, onClose, onSaved }: Updat
                       {...register(`entries.${i}.balance`)}
                       error={!!error}
                       helperText={
-                        error ??
-                        (diff ? `${diff > 0 ? '+' : '−'}${formatCurrency(Math.abs(diff))} since last time` : ' ')
+                        error ?? (diff ? `${signed(diff)} unrecorded (expected ${formatCurrency(exp!)})` : ' ')
                       }
                       sx={{ width: { sm: 220 }, flexShrink: 0 }}
                       slotProps={{

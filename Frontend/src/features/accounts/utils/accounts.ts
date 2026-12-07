@@ -121,3 +121,7 @@ export const moneyText = (n: number) => (Number.isInteger(n) ? String(n) : n.toF
 
 /** Sum, kept to the paisa. */
 export const total = (values: number[]) => Math.round(values.reduce((s, v) => s + v * 100, 0)) / 100;
+
+/** The pay action of what you owe: a card bill, money borrowed paid back. */
+export const payLabel = (account: Account) =>
+  account.type === 'credit_card' ? 'Pay card bill' : account.type === 'borrowed' ? 'Pay back' : 'Pay';

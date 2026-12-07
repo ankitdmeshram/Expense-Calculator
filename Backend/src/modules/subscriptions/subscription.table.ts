@@ -15,6 +15,7 @@ export interface SubscriptionRow {
   next_due_date: Date;
   status: SubscriptionStatus;
   note: string | null;
+  account_id: string | null; // where "Mark paid" takes the money from by default
   created_at: Date;
   updated_at: Date;
 }
@@ -26,8 +27,8 @@ declare module 'knex/types/tables.js' {
   interface Tables {
     subscriptions: Knex.CompositeTableType<
       SubscriptionRow,
-      Omit<SubscriptionRow, Writable | 'status' | 'created_at' | 'updated_at'> &
-        Written & { status?: SubscriptionStatus },
+      Omit<SubscriptionRow, Writable | 'status' | 'account_id' | 'created_at' | 'updated_at'> &
+        Written & { status?: SubscriptionStatus; account_id?: string | null },
       Partial<Omit<SubscriptionRow, Writable | 'id' | 'user_id' | 'created_at' | 'updated_at'> & Written>
     >;
   }

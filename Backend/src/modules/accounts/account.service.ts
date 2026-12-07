@@ -9,19 +9,30 @@ import {
   kindOf,
   MAX_ACCOUNTS,
   type AccountEntity,
+  type ActivityItem,
   type BalanceEntry,
+  type BalanceWithExpected,
+  type Flow,
   type NetWorthSummary,
   type PublicAccount,
 } from './account.types.js';
-import { historyDates, loanOwedOn, netWorthOn } from './netWorth.js';
+import { balanceOn, historyDates, loanOwedOn, movements, netWorthOn, timeline } from './netWorth.js';
 
 const round = (n: number) => Math.round(n * 100) / 100;
 const serverToday = () => new Date().toISOString().slice(0, 10);
 /** The user's today can be a day ahead of the server's (time zones): allow balances up to then. */
 const latestAllowed = () => new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
 
-/** The account plus its latest two balances (`balances`: its own, newest first). */
-function toPublicAccount({ userId: _userId, ...account }: AccountEntity, balances: BalanceEntry[]): PublicAccount {
+/**
+ * The account plus its latest two balances and its balance today (`balances`: its own, newest first; `flows`:
+ * the user's money movements).
+ */
+function toPublicAccount(
+  { userId: _userId, ...account }: AccountEntity,
+  balances: BalanceEntry[],
+  flows: Flow[],
+  today: string,
+): PublicAccount {
   const [latest, previous] = balances;
   return {
     ...account,
@@ -31,6 +42,8 @@ function toPublicAccount({ userId: _userId, ...account }: AccountEntity, balance
     previousBalance: previous?.balance ?? null,
     previousDate: previous?.asOf ?? null,
     entries: balances.length,
+    liveBalance: balanceOn(account, today, balances, flows),
+    since: latest ? movements(latest, flows, today) : { moneyIn: 0, moneyOut: 0, count: 0 },
   };
 }
 
@@ -47,13 +60,19 @@ export class AccountService {
     private readonly loans: Pick<LoanRepository, 'list'>,
   ) {}
 
-  async list(userId: string): Promise<PublicAccount[]> {
-    const [accounts, balances] = await Promise.all([this.accounts.list(userId), this.accounts.balances(userId)]);
+  async list(userId: string, today = serverToday()): Promise<PublicAccount[]> {
+    const [accounts, balances, flows] = await Promise.all([
+      this.accounts.list(userId),
+      this.accounts.balances(userId),
+      this.accounts.flows(userId),
+    ]);
     return accounts
       .map((a) =>
         toPublicAccount(
           a,
           balances.filter((b) => b.accountId === a.id),
+          flows,
+          today,
         ),
       )
       .sort(order);
@@ -90,10 +109,45 @@ export class AccountService {
     if (!(await this.accounts.delete(userId, id))) throw this.notFound();
   }
 
-  /** Every balance entered for one account, newest first. */
-  async balances(userId: string, id: string): Promise<BalanceEntry[]> {
-    await this.find(userId, id);
-    return this.accounts.balances(userId, id);
+  /**
+   * Every balance entered for one account, newest first, each with what the app expected when it was entered:
+   * the balance before it plus what was recorded in between (the difference was not recorded).
+   */
+  async balances(userId: string, id: string): Promise<BalanceWithExpected[]> {
+    const account = await this.find(userId, id);
+    const [balances, flows] = await Promise.all([this.accounts.balances(userId, id), this.accounts.flows(userId)]);
+    return balances.map(({ enteredAt, ...entry }) => ({
+      ...entry,
+      expected: balanceOn(account, entry.asOf, balances, flows, true, enteredAt),
+    }));
+  }
+
+  /**
+   * What each open account should hold at the end of `asOf`, from the balance entered before that day and what
+   * moved since (null: no balance before it). The "Update balances" form compares what is entered with it.
+   */
+  async expected(userId: string, asOf: string): Promise<Record<string, number | null>> {
+    const [accounts, balances, flows] = await Promise.all([
+      this.accounts.list(userId),
+      this.accounts.balances(userId),
+      this.accounts.flows(userId),
+    ]);
+    return Object.fromEntries(
+      accounts.filter((a) => !a.archivedAt).map((a) => [a.id, balanceOn(a, asOf, balances, flows, true)]),
+    );
+  }
+
+  /**
+   * The account's latest `limit` lines, newest first: expenses paid from it, income into it, transfers, and the
+   * balances entered, each with the balance after it.
+   */
+  async activity(userId: string, id: string, limit: number): Promise<ActivityItem[]> {
+    const account = await this.find(userId, id);
+    const [items, balances] = await Promise.all([
+      this.accounts.movementsOf(userId, id),
+      this.accounts.balances(userId, id),
+    ]);
+    return timeline(account.type, items, balances).slice(0, limit);
   }
 
   /**
@@ -124,9 +178,10 @@ export class AccountService {
 
   /** Net worth today and at the end of each of the last `months` months (from the first balance on). */
   async netWorth(userId: string, months: number, today = serverToday()): Promise<NetWorthSummary> {
-    const [accounts, balances, loanEntities] = await Promise.all([
+    const [accounts, balances, flows, loanEntities] = await Promise.all([
       this.accounts.list(userId),
       this.accounts.balances(userId),
+      this.accounts.flows(userId),
       this.loans.list(userId),
     ]);
     const loans = loanEntities.map(toPublicLoan);
@@ -137,7 +192,9 @@ export class AccountService {
       );
     const counted = new Set(accounts.filter((a) => a.includeInNetWorth).map((a) => a.id));
     const first = balances.filter((b) => counted.has(b.accountId)).at(-1)?.asOf ?? null;
-    const history = historyDates(today, months, first).map((date) => netWorthOn(date, accounts, balances, loanOwed));
+    const history = historyDates(today, months, first).map((date) =>
+      netWorthOn(date, accounts, balances, flows, loanOwed),
+    );
     return { ...history.at(-1)!, loans: loanOwed(today), history };
   }
 
@@ -147,7 +204,11 @@ export class AccountService {
   }
 
   private async publicOf(userId: string, account: AccountEntity) {
-    return toPublicAccount(account, await this.accounts.balances(userId, account.id));
+    const [balances, flows] = await Promise.all([
+      this.accounts.balances(userId, account.id),
+      this.accounts.flows(userId),
+    ]);
+    return toPublicAccount(account, balances, flows, serverToday());
   }
 
   private async find(userId: string, id: string) {

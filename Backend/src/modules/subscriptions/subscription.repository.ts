@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import type { Db } from '../../db/knex.js';
+import type { AccountType } from '../accounts/account.table.js';
 import type { SubscriptionRow } from './subscription.table.js';
 import type { SubscriptionData, SubscriptionEntity, SubscriptionStatus } from './subscription.types.js';
 
@@ -16,6 +17,7 @@ export interface BillPayment {
   amount: number;
   categoryId: string;
   date: string;
+  accountId: string | null;
   note: string | null;
 }
 
@@ -57,6 +59,8 @@ type Row = SubscriptionRow & {
   category_color: string;
   paid_count: number | string | null;
   total_paid: number | string | null;
+  account_name: string | null;
+  account_type: AccountType | null;
 };
 
 const isoDate = (d: Date) => d.toISOString().slice(0, 10);
@@ -73,6 +77,7 @@ const toEntity = (r: Row): SubscriptionEntity => ({
   nextDueDate: isoDate(r.next_due_date),
   status: r.status,
   note: r.note,
+  account: r.account_id ? { id: r.account_id, name: r.account_name!, type: r.account_type! } : null,
   paidCount: Number(r.paid_count ?? 0),
   totalPaid: Number(r.total_paid ?? 0),
   createdAt: r.created_at,
@@ -86,6 +91,7 @@ const toColumns = (d: SubscriptionData, s: SubscriptionSchedule) => ({
   billing_day: s.billingDay,
   start_date: s.startDate,
   next_due_date: d.nextDueDate,
+  account_id: d.accountId,
   note: d.note,
 });
 
@@ -103,6 +109,7 @@ export class KnexSubscriptionRepository implements SubscriptionRepository {
     return this.db('subscriptions as s')
       .join('categories as c', 'c.id', 's.category_id')
       .leftJoin(paid, 'p.subscription_id', 's.id')
+      .leftJoin('accounts as a', 'a.id', 's.account_id')
       .where('s.user_id', userId)
       .select<Row[]>(
         's.*',
@@ -111,6 +118,8 @@ export class KnexSubscriptionRepository implements SubscriptionRepository {
         'c.color as category_color',
         'p.paid_count',
         'p.total_paid',
+        'a.name as account_name',
+        'a.type as account_type',
       );
   }
 
@@ -164,6 +173,7 @@ export class KnexSubscriptionRepository implements SubscriptionRepository {
         category_id: payment.categoryId,
         expense_date: payment.date,
         note: payment.note,
+        account_id: payment.accountId,
         subscription_id: id,
         due_date: due,
       });

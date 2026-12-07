@@ -18,6 +18,7 @@ import ErrorOutline from '@mui/icons-material/ErrorOutlineOutlined';
 import EventRepeatOutlined from '@mui/icons-material/EventRepeatOutlined';
 import NotificationsNoneOutlined from '@mui/icons-material/NotificationsNoneOutlined';
 import { useCategories } from '@/features/categories';
+import type { AccountOption } from '@/shared/components/AccountSelect';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { SummaryCard } from '@/shared/components/SummaryCard';
 import { todayISO } from '@/shared/utils/dates';
@@ -37,8 +38,13 @@ import { LoanScheduleDialog } from './LoanScheduleDialog';
 
 const pct = (part: number, whole: number) => (whole > 0 ? Math.min(100, Math.max(0, (part / whole) * 100)) : 0);
 
+interface LoansViewProps {
+  /** Accounts EMIs can be paid from (given by the page: accounts are another feature). */
+  accountOptions?: AccountOption[];
+}
+
 /** The Loans screen: totals, loans being repaid with their progress and next EMI, then repaid ones. */
-export function LoansView() {
+export function LoansView({ accountOptions }: LoansViewProps) {
   const { data, error, loading, refetch } = useLoans();
   const { data: categories = [] } = useCategories();
   const [today] = useState(todayISO);
@@ -47,7 +53,7 @@ export function LoansView() {
   const [toDelete, setToDelete] = useState<Loan | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const actions = useEmiActions(refetch);
+  const actions = useEmiActions(refetch, accountOptions);
   const isDesktop = useMediaQuery(useTheme().breakpoints.up('lg'), { noSsr: true });
 
   const active = data?.filter((l) => !l.completed) ?? [];
@@ -234,6 +240,7 @@ export function LoansView() {
         open={editing !== null}
         loan={editing === 'new' ? null : editing}
         categories={categories}
+        accounts={accountOptions}
         onClose={() => setEditing(null)}
         onSaved={(saved) => {
           setNotice(editing === 'new' ? `Added “${saved.name}”` : `Saved “${saved.name}”`);

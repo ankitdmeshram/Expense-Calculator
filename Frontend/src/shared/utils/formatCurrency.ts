@@ -12,13 +12,18 @@ export function formatCurrency(amount: number, currency = DEFAULT_CURRENCY, loca
   return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(amount);
 }
 
-/** Short form for chart axes and tight spaces: "₹1.5K", "₹25L", "₹1.2Cr" (en-IN). */
-export function formatCompactCurrency(amount: number, currency = DEFAULT_CURRENCY, locale = DEFAULT_LOCALE): string {
+/** Short form for chart axes and tight spaces: "₹1.5K", "₹25L", "₹1.2Cr" (en-IN); `digits` after the point. */
+export function formatCompactCurrency(
+  amount: number,
+  currency = DEFAULT_CURRENCY,
+  locale = DEFAULT_LOCALE,
+  digits = 1,
+): string {
   return new Intl.NumberFormat(locale, {
     style: 'currency',
     currency,
     notation: 'compact',
-    maximumFractionDigits: 1,
+    maximumFractionDigits: digits,
   }).format(amount);
 }
 

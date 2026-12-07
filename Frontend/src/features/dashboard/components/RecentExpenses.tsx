@@ -9,7 +9,13 @@ import ListItemText from '@mui/material/ListItemText';
 import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
 import { CategoryAvatar, useCategories } from '@/features/categories';
-import { ExpenseFormDialog, useExpenses, type ConditionSet, type Expense } from '@/features/expenses';
+import {
+  ExpenseFormDialog,
+  useExpenses,
+  type AccountOption,
+  type ConditionSet,
+  type Expense,
+} from '@/features/expenses';
 import { formatCurrency } from '@/shared/utils/formatCurrency';
 import { formatDate } from '@/shared/utils/formatDate';
 import { ChartCard } from './ChartCard';
@@ -25,10 +31,19 @@ interface RecentExpensesProps {
   conditions?: ConditionSet;
   /** After an expense was edited here, so the numbers and charts can reload. */
   onChanged?: () => void;
+  /** Accounts an expense can be paid from. */
+  accountOptions?: AccountOption[];
 }
 
 /** The latest few expenses (any date), with a link to the full list. Tap one to edit it. */
-export function RecentExpenses({ expensesPath, height, reloadToken = 0, conditions, onChanged }: RecentExpensesProps) {
+export function RecentExpenses({
+  expensesPath,
+  height,
+  reloadToken = 0,
+  conditions,
+  onChanged,
+  accountOptions,
+}: RecentExpensesProps) {
   const filtered = !!conditions?.conditions.length;
   const { data, error, refetch } = useExpenses(1, COUNT, filtered ? { conditions } : {});
   const [seenToken, setSeenToken] = useState(reloadToken);
@@ -45,7 +60,9 @@ export function RecentExpenses({ expensesPath, height, reloadToken = 0, conditio
       title="Recent expenses"
       subtitle={filtered ? 'Matching the filter' : undefined}
       height={height}
-      emptyText={error ?? (data?.items.length === 0 ? (filtered ? 'Nothing matches the filter' : 'No expenses yet') : null)}
+      emptyText={
+        error ?? (data?.items.length === 0 ? (filtered ? 'Nothing matches the filter' : 'No expenses yet') : null)
+      }
       action={
         <Button component={RouterLink} to={expensesPath} size="small">
           View all
@@ -83,6 +100,7 @@ export function RecentExpenses({ expensesPath, height, reloadToken = 0, conditio
         open={!!editing}
         expense={editing}
         categories={categories}
+        accounts={accountOptions}
         onCategoryCreated={refetchCategories}
         onClose={() => setEditing(null)}
         onSaved={() => {

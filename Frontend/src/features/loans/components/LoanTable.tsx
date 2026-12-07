@@ -116,6 +116,7 @@ function LoanRow({
             </Typography>
             <Typography variant="body2" color="text.secondary" noWrap>
               {LOAN_TYPES[loan.type].label} · {rateLabel(loan.annualRate)}
+              {loan.account && ` · from ${loan.account.name}`}
             </Typography>
           </Box>
         </Stack>

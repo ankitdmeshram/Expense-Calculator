@@ -32,6 +32,7 @@ import { ConditionsBar } from '../conditions/ConditionsBar';
 import { FilterButton } from '../conditions/FilterButton';
 import { NO_CONDITIONS, type ConditionSet } from '../conditions/conditions';
 import { DeleteExpenseDialog } from './DeleteExpenseDialog';
+import type { AccountOption } from '../types/expense.types';
 import { ExpenseFormDialog } from './ExpenseFormDialog';
 import { ExpenseTable } from './ExpenseTable';
 
@@ -41,7 +42,12 @@ type Notice = { severity: 'success' | 'error'; message: string } | null;
 const filterSx = { minWidth: 180, flex: { xs: '1 1 100%', sm: '0 0 auto' } } as const;
 
 /** The Expenses screen: add button, filters (category, dates), paged list with edit and delete. */
-export function ExpensesView() {
+interface ExpensesViewProps {
+  /** Accounts an expense can be paid from (given by the page: accounts are another feature). */
+  accountOptions?: AccountOption[];
+}
+
+export function ExpensesView({ accountOptions }: ExpensesViewProps) {
   // Filters live in the URL (?category=…&from=…&to=…) so the dashboard can link to a filtered list.
   const [searchParams, setSearchParams] = useSearchParams();
   const filters = readExpenseFilters(searchParams);
@@ -212,6 +218,7 @@ export function ExpensesView() {
       <ExpenseFormDialog
         open={adding}
         categories={categories}
+        accounts={accountOptions}
         onCategoryCreated={refetchCategories}
         onClose={() => setAdding(false)}
         onSaved={(expense) => {
@@ -230,6 +237,7 @@ export function ExpensesView() {
       <ExpenseFormDialog
         open={!!editing}
         expense={editing}
+        accounts={accountOptions}
         categories={categories}
         onCategoryCreated={refetchCategories}
         onClose={() => setEditing(null)}

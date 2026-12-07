@@ -1,4 +1,5 @@
 import type { CategoryRef } from '../categories/category.types.js';
+import type { AccountRef } from '../expenses/expense.types.js';
 import type { LoanType } from './loan.table.js';
 
 export type { LoanType };
@@ -27,6 +28,8 @@ export interface LoanEntity {
   /** 'YYYY-MM-DD': the next unpaid EMI (past the last one once the loan is repaid). */
   nextDueDate: string;
   note: string | null;
+  /** The account EMIs are paid from by default; null: not tracked. */
+  account: AccountRef | null;
   /** EMIs paid through the app, and their total. */
   paidCount: number;
   totalPaid: number;
@@ -66,6 +69,7 @@ export interface LoanData {
   emi: number;
   categoryId: string;
   firstEmiDate: string;
+  accountId: string | null;
   note: string | null;
 }
 

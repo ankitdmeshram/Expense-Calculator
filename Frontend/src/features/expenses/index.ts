@@ -19,4 +19,11 @@ export {
   type Condition,
   type ConditionSet,
 } from './conditions/conditions';
-export type { Expense, ExpenseFilters, ExpenseInput, ListExpensesParams } from './types/expense.types';
+export type {
+  AccountOption,
+  Expense,
+  ExpenseAccount,
+  ExpenseFilters,
+  ExpenseInput,
+  ListExpensesParams,
+} from './types/expense.types';

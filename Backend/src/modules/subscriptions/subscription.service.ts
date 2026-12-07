@@ -1,4 +1,6 @@
 import { AppError } from '../../shared/errors/AppError.js';
+import type { AccountRepository } from '../accounts/account.repository.js';
+import { checkAccountChoice, resolvePayFrom } from '../accounts/accountChoice.js';
 import type { CategoryRepository } from '../categories/category.repository.js';
 import type { ExpenseRepository } from '../expenses/expense.repository.js';
 import { toPublicExpense, type PublicExpense } from '../expenses/expense.types.js';
@@ -20,6 +22,7 @@ export class SubscriptionService {
     private readonly subscriptions: SubscriptionRepository,
     private readonly categories: Pick<CategoryRepository, 'findAccessible'>,
     private readonly expenses: Pick<ExpenseRepository, 'findById'>,
+    private readonly accounts: Pick<AccountRepository, 'findById'>,
   ) {}
 
   async list(userId: string): Promise<PublicSubscription[]> {
@@ -39,7 +42,7 @@ export class SubscriptionService {
    */
   async update(userId: string, id: string, dto: SubscriptionDto): Promise<PublicSubscription> {
     const current = await this.find(userId, id);
-    const data = await this.toData(userId, dto);
+    const data = await this.toData(userId, dto, current.account?.id);
     const rescheduled = data.nextDueDate !== current.nextDueDate || data.intervalMonths !== current.intervalMonths;
     const schedule = rescheduled
       ? { billingDay: dayOfMonth(data.nextDueDate), startDate: data.nextDueDate }
@@ -61,14 +64,18 @@ export class SubscriptionService {
     if (!(await this.subscriptions.delete(userId, id))) throw this.notFound();
   }
 
-  /** Records an expense for the next bill and moves on to the one after. */
+  /**
+   * Records an expense for the next bill and moves on to the one after. It is paid from `accountId`, or the
+   * subscription's own account (if still open) when that is left out.
+   */
   async pay(
     userId: string,
     id: string,
-    { amount, paidOn, note }: PayDto,
+    { amount, paidOn, note, accountId }: PayDto,
   ): Promise<{ subscription: PublicSubscription; expense: PublicExpense }> {
     const s = await this.findActive(userId, id);
-    const payment = { title: s.name, amount, categoryId: s.category.id, date: paidOn, note };
+    const from = await resolvePayFrom(this.accounts, userId, accountId, s.account?.id);
+    const payment = { title: s.name, amount, categoryId: s.category.id, date: paidOn, accountId: from, note };
     const result = await this.subscriptions.advance(userId, id, s.nextDueDate, this.nextBill(s), payment);
     if (!result) throw AppError.conflict(ALREADY_HANDLED);
     const expense = await this.expenses.findById(userId, result.expenseId!);
@@ -114,12 +121,17 @@ export class SubscriptionService {
     return toPublicSubscription(await this.find(userId, id));
   }
 
-  /** The category must be a built-in or one of the user's own. */
-  private async toData(userId: string, { note, ...dto }: SubscriptionDto): Promise<SubscriptionData> {
+  /** The category must be a built-in or one of the user's own; the account one of the user's open ones. */
+  private async toData(
+    userId: string,
+    { note, accountId, ...dto }: SubscriptionDto,
+    keptAccount?: string,
+  ): Promise<SubscriptionData> {
     if (!(await this.categories.findAccessible(userId, dto.categoryId))) {
       throw AppError.validation({ categoryId: ['Pick a category'] });
     }
-    return { ...dto, note: note ?? null };
+    await checkAccountChoice(this.accounts, userId, accountId, 'accountId', [keptAccount]);
+    return { ...dto, accountId: accountId ?? null, note: note ?? null };
   }
 
   private notFound() {

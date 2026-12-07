@@ -5,4 +5,5 @@
  */
 export { AccountsView } from './components/AccountsView';
 export { NetWorthCard } from './components/NetWorthCard';
+export { useAccountOptions } from './hooks/useAccountOptions';
 export type { Account, AccountType, NetWorth } from './types/account.types';

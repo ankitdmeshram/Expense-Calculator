@@ -10,9 +10,12 @@ import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
 import EditOutlined from '@mui/icons-material/EditOutlined';
 import HistoryOutlined from '@mui/icons-material/HistoryOutlined';
 import MoreVert from '@mui/icons-material/MoreVert';
+import PaymentsOutlined from '@mui/icons-material/PaymentsOutlined';
+import SwapHorizOutlined from '@mui/icons-material/SwapHorizOutlined';
 import UnarchiveOutlined from '@mui/icons-material/UnarchiveOutlined';
 import UpdateOutlined from '@mui/icons-material/UpdateOutlined';
 import type { Account } from '../types/account.types';
+import { payLabel } from '../utils/accounts';
 
 export interface AccountActions {
   onUpdate: (account: Account) => void;
@@ -21,6 +24,9 @@ export interface AccountActions {
   onArchive: (account: Account) => void;
   onRestore: (account: Account) => void;
   onDelete: (account: Account) => void;
+  /** Move money from this account (or, for one you owe, pay it). */
+  onMove: (account: Account) => void;
+  onPay: (account: Account) => void;
 }
 
 /** The ⋮ menu on an account. Archived accounts can only be looked at, restored or deleted. */
@@ -58,8 +64,12 @@ export function AccountMenu({ account, ...actions }: AccountActions & { account:
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
       >
+        {!archived &&
+          account.kind === 'liability' &&
+          item(payLabel(account), <PaymentsOutlined fontSize="small" />, actions.onPay)}
+        {!archived && item('Move money', <SwapHorizOutlined fontSize="small" />, actions.onMove)}
         {!archived && item('Update balance', <UpdateOutlined fontSize="small" />, actions.onUpdate)}
-        {item('Balance history', <HistoryOutlined fontSize="small" />, actions.onHistory)}
+        {item('Activity & history', <HistoryOutlined fontSize="small" />, actions.onHistory)}
         {!archived && item('Edit', <EditOutlined fontSize="small" />, actions.onEdit)}
         {archived
           ? item('Restore', <UnarchiveOutlined fontSize="small" />, actions.onRestore)

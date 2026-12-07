@@ -48,6 +48,7 @@ export const loanFormSchema = z
       .date('Pick a date')
       .refine((d) => d >= '1900-01-01' && d < '2200-01-01', 'Pick a date after 1900'),
     instalmentsPaid: wholeNumber('EMIs paid', 0, 480),
+    accountId: z.string(),
     note: z.string().trim().max(500, 'Note is too long'),
   })
   .refine((v) => v.disbursedAmount === null || v.disbursedAmount <= v.principal, {
@@ -60,6 +61,7 @@ export type LoanFormValues = z.output<typeof loanFormSchema>;
 export const emiPaymentFormSchema = z.object({
   amount: money('Amount'),
   paidOn: z.iso.date('Pick a date'),
+  accountId: z.string(),
   note: z.string().trim().max(500, 'Note is too long'),
 });
 export type EmiPaymentFormInput = z.input<typeof emiPaymentFormSchema>;

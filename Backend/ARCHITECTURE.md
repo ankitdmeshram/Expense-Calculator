@@ -96,9 +96,9 @@ src/
 | GET    | `/api/auth/me`       | Bearer | —                           | `user`            |
 | POST   | `/api/auth/logout`   | Bearer | —                           | 204               |
 
-| GET    | `/api/expenses`      | Bearer | query: `page, pageSize, categoryId, from, to` (dates included), `where`, `match` | `{ items, total, page, pageSize }` |
-| POST   | `/api/expenses`      | Bearer | `{ title, amount, categoryId, date, note? }` | 201 `expense` |
-| PUT    | `/api/expenses/:id`  | Bearer | `{ title, amount, categoryId, date, note? }` (all fields) | `expense`, 404 if not yours |
+| GET    | `/api/expenses`      | Bearer | query: `page, pageSize, categoryId, accountId, from, to` (dates included), `where`, `match` | `{ items, total, page, pageSize }` |
+| POST   | `/api/expenses`      | Bearer | `{ title, amount, categoryId, date, accountId?, note? }` (`accountId`: paid from; one of your open accounts) | 201 `expense` |
+| PUT    | `/api/expenses/:id`  | Bearer | `{ title, amount, categoryId, date, accountId?, note? }` (all fields) | `expense`, 404 if not yours |
 | DELETE | `/api/expenses/:id`  | Bearer | — | 204, 404 if not yours |
 | GET    | `/api/categories`     | Bearer | — | built-in + your own, each with `isDefault`, `expenseCount` |
 | POST   | `/api/categories`     | Bearer | `{ name, icon, color }` | 201 `category`, 409 if the name is taken |
@@ -106,27 +106,40 @@ src/
 | DELETE | `/api/categories/:id` | Bearer | — | 204; its expenses move to `other`; 403 for built-ins |
 | GET    | `/api/analytics/summary` | Bearer | query: `from, to` (YYYY-MM-DD, both included), `where`, `match` | totals, previous period, `byCategory` (each with `share` and `previousAmount`), `overTime` (per day ≤ 62 days, else per month, zero-filled), `byWeekday` |
 | GET    | `/api/subscriptions`          | Bearer | — | all yours: active (soonest bill first), paused, cancelled; with `monthlyCost`, `paidCount`, `totalPaid` |
-| POST   | `/api/subscriptions`          | Bearer | `{ name, amount, categoryId, intervalMonths, nextDueDate, note? }` | 201 `subscription` |
+| POST   | `/api/subscriptions`          | Bearer | `{ name, amount, categoryId, intervalMonths, nextDueDate, accountId?, note? }` (`accountId`: pays from) | 201 `subscription` |
 | PUT    | `/api/subscriptions/:id`      | Bearer | same as POST (all fields) | `subscription`; a new `nextDueDate`/interval restarts the schedule |
 | PATCH  | `/api/subscriptions/:id/status` | Bearer | `{ status: active \| paused \| cancelled }` | `subscription` |
 | DELETE | `/api/subscriptions/:id`      | Bearer | — | 204; its paid expenses stay |
-| POST   | `/api/subscriptions/:id/pay`  | Bearer | `{ amount, paidOn, note? }` | 201 `{ subscription, expense }`; 409 if not active or already handled |
+| POST   | `/api/subscriptions/:id/pay`  | Bearer | `{ amount, paidOn, accountId?, note? }` (left out: its own account if still open; null: not tracked) | 201 `{ subscription, expense }`; 409 if not active or already handled |
 | POST   | `/api/subscriptions/:id/skip` | Bearer | — | `subscription` (next bill, no expense) |
 | POST   | `/api/subscriptions/:id/undo` | Bearer | — | `{ subscription, removedExpense }`; 409 if nothing to undo |
 | GET    | `/api/loans`                  | Bearer | — | all yours: being repaid (soonest EMI first), then repaid; with `outstanding`, `instalmentsPaid`, `nextAmount`, `endDate`, interest totals |
-| POST   | `/api/loans`                  | Bearer | `{ name, type, principal, disbursedAmount?, annualRate, tenureMonths, emi?, categoryId, firstEmiDate, instalmentsPaid?, note? }` | 201 `loan`; no `emi` = calculated; 422 if the EMI can't repay it in the tenure |
+| POST   | `/api/loans`                  | Bearer | `{ name, type, principal, disbursedAmount?, annualRate, tenureMonths, emi?, categoryId, firstEmiDate, instalmentsPaid?, accountId?, note? }` | 201 `loan`; no `emi` = calculated; 422 if the EMI can't repay it in the tenure |
 | PUT    | `/api/loans/:id`              | Bearer | same as POST (all fields) | `loan`; moving the next EMI restarts undo history there |
 | DELETE | `/api/loans/:id`              | Bearer | — | 204; its paid expenses stay |
-| POST   | `/api/loans/:id/pay`          | Bearer | `{ amount, paidOn, note? }` | 201 `{ loan, expense }`; 409 if repaid or already paid |
+| POST   | `/api/loans/:id/pay`          | Bearer | `{ amount, paidOn, accountId?, note? }` (as for subscriptions) | 201 `{ loan, expense }`; 409 if repaid or already paid |
 | POST   | `/api/loans/:id/undo`         | Bearer | — | `{ loan, removedExpense }`; 409 if nothing to undo |
-| GET    | `/api/accounts`               | Bearer | — | all yours with `kind`, latest `balance`/`balanceDate` and the one before; open (assets, then liabilities), archived last |
+| GET    | `/api/accounts`               | Bearer | `?today=YYYY-MM-DD` | all yours with `kind`, latest `balance`/`balanceDate` and the one before, `liveBalance` and `since` (money in/out after the latest balance); open (assets, then liabilities), archived last |
 | POST   | `/api/accounts`               | Bearer | `{ name, type, institution?, includeInNetWorth?, note?, balance, balanceDate }` | 201 `account`; 409 if the name is taken |
 | GET    | `/api/accounts/net-worth`     | Bearer | `?months=12&today=YYYY-MM-DD` | `{ date, assets, liabilities, netWorth, loans, history[] }` (month ends, last = today) |
 | POST   | `/api/accounts/balances`      | Bearer | `{ asOf, entries: [{ accountId, balance, note? }] }` | every account; replaces a balance already entered that day |
 | PUT    | `/api/accounts/:id`           | Bearer | `{ name, type, institution?, includeInNetWorth?, note? }` | `account` |
 | DELETE | `/api/accounts/:id`           | Bearer | — | 204; its balances go too |
 | POST   | `/api/accounts/:id/archive`   | Bearer | — | `account`; stops counting from today, keeps history (`/restore` undoes) |
-| GET    | `/api/accounts/:id/balances`  | Bearer | — | its balances, newest first |
+| GET    | `/api/accounts/expected`      | Bearer | `?asOf=YYYY-MM-DD` | `{ [accountId]: number \| null }`: what each open account should hold that day (balance before it + flows) |
+| GET    | `/api/accounts/:id/balances`  | Bearer | — | its balances, newest first, each with `expected` (the difference was not recorded) |
+| GET    | `/api/accounts/:id/activity`  | Bearer | `?limit=50` | newest first: expenses, income, transfers and balances entered (with `unrecorded`), each with `balanceAfter` |
+| GET    | `/api/transfers`              | Bearer | query: `page, pageSize, accountId` (from or to), `from, to` | `{ items, total, page, pageSize }` |
+| GET    | `/api/transfers/:id`          | Bearer | — | `transfer` |
+| POST   | `/api/transfers`              | Bearer | `{ fromAccountId, toAccountId, amount, date, note? }` | 201 `transfer`; 422 if the same account or not one of your open ones |
+| PUT    | `/api/transfers/:id`          | Bearer | same as POST | `transfer` |
+| DELETE | `/api/transfers/:id`          | Bearer | — | 204 |
+| GET    | `/api/incomes`                | Bearer | query: `page, pageSize, source, accountId, from, to` | `{ items, total, page, pageSize }` |
+| GET    | `/api/incomes/summary`        | Bearer | query: `from, to` (+ `source`, `accountId`) | `{ total, previous, bySource[] }` (previous = same number of days before) |
+| GET    | `/api/incomes/:id`            | Bearer | — | `income` |
+| POST   | `/api/incomes`                | Bearer | `{ title, amount, source, date, accountId?, note? }` | 201 `income`; `source`: salary, business, freelance, interest, dividend, rent, refund, gift, other |
+| PUT    | `/api/incomes/:id`            | Bearer | same as POST | `income` |
+| DELETE | `/api/incomes/:id`            | Bearer | — | 204 |
 | DELETE | `/api/accounts/:id/balances/:date` | Bearer | — | `account`; 409 for its only balance |
 | GET    | `/api/admin/users`            | Admin | query: `page, pageSize, search, role` | `{ items, total, page, pageSize }` |
 | GET    | `/api/admin/users/:id`        | Admin | —                 | `user`            |
@@ -166,6 +179,22 @@ is owed as a positive number; its type says which side it is on. Net worth (`net
 balance on or before it of every counted account (not archived by then) − liabilities − what is owed on loans. Loans
 come from the loans module: today their `outstanding`, earlier days estimated from the schedule (EMIs due by then,
 never more than are paid now).
+
+**Flows** (expenses and incomes with an `account_id`, and `transfers`) move balances between snapshots. Live balance on day D =
+the latest balance on or before D + every flow after that balance and up to D. A flow dated the same day as a balance
+is decided by when each was saved (`created_at` of the flow vs `updated_at` of the balance): recorded before the balance
+was entered, the balance already includes it; recorded after, it adds on top. Assets: an expense lowers the balance, income or a transfer in raises it. Liabilities run the other way: spending on a
+card raises what is owed, a transfer into it (paying the bill) lowers it. Net worth uses live balances. Entering a new
+balance resets the account; `expected` (the balance before + flows) minus it is what was not recorded. Transfers
+aren't spending, so they never show up in expenses or analytics. Deleting an account unlinks its expenses and
+income (`ON DELETE SET NULL`) and deletes its transfers. An account's activity (`timeline` in `netWorth.ts`) is worked
+out oldest first: each balance entered resets a running balance and reports how far it was from it.
+
+**Income** (`modules/incomes/`): money coming in, optionally into an account. Cash flow on the dashboard = the income
+summary for the period − the spending summary's total. **Pays from:** subscriptions and loans keep a default
+`account_id`; "Mark paid" uses it unless the request names another account (or `null`). A default account archived
+since is ignored (not tracked). `accounts/accountChoice.ts` holds the shared check: one of the user's accounts, open
+(an archived one only if the record already had it).
 
 **Admin access:** `requireRole(users, 'admin')` checks the role in the database on every request, so
 changes apply immediately. Admins can't demote or delete themselves, and there's always ≥ 1 admin.

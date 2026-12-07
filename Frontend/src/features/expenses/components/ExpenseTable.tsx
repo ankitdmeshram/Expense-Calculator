@@ -60,6 +60,18 @@ export function ExpenseTable({ expenses, onEdit, onDelete }: ExpenseTableProps) 
               </TableCell>
               <TableCell align="right" sx={{ whiteSpace: 'nowrap', fontWeight: 500 }}>
                 {formatCurrency(expense.amount)}
+                {expense.account && (
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    component="div"
+                    noWrap
+                    title={`Paid from ${expense.account.name}`}
+                    sx={{ maxWidth: 140, ml: 'auto', fontWeight: 400 }}
+                  >
+                    {expense.account.name}
+                  </Typography>
+                )}
               </TableCell>
               <TableCell align="right" padding="none" sx={{ whiteSpace: 'nowrap', pr: 1 }}>
                 <Tooltip title="Edit">

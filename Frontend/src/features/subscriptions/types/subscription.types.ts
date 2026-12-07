@@ -1,5 +1,5 @@
 import type { CategoryRef } from '@/features/categories';
-import type { Expense } from '@/features/expenses';
+import type { Expense, ExpenseAccount } from '@/features/expenses';
 import type { ID, ISODateString } from '@/shared/types/common';
 
 // Mirrors Backend/src/modules/subscriptions/subscription.types.ts (PublicSubscription).
@@ -20,6 +20,8 @@ export interface Subscription {
   nextDueDate: ISODateString;
   status: SubscriptionStatus;
   note: string | null;
+  /** Bills are paid from this account by default; null: not tracked. */
+  account: ExpenseAccount | null;
   /** Bills paid through the app, and their total. */
   paidCount: number;
   totalPaid: number;
@@ -35,6 +37,8 @@ export interface SubscriptionInput {
   categoryId: ID;
   intervalMonths: number;
   nextDueDate: ISODateString;
+  /** Pays from this account by default. */
+  accountId: ID | null;
   note: string | null;
 }
 
@@ -42,6 +46,8 @@ export interface SubscriptionInput {
 export interface PaymentInput {
   amount: number;
   paidOn: ISODateString;
+  /** Paid from this account (null: not tracked). Left out: the subscription's own account. */
+  accountId?: ID | null;
   note?: string | null;
 }
 

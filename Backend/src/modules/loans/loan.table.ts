@@ -18,6 +18,7 @@ export interface LoanRow {
   emi_day: number;
   start_date: Date;
   next_due_date: Date;
+  account_id: string | null; // where "Mark paid" takes the money from by default
   note: string | null;
   created_at: Date;
   updated_at: Date;
@@ -39,7 +40,7 @@ declare module 'knex/types/tables.js' {
   interface Tables {
     loans: Knex.CompositeTableType<
       LoanRow,
-      Omit<LoanRow, Writable | 'created_at' | 'updated_at'> & Written,
+      Omit<LoanRow, Writable | 'account_id' | 'created_at' | 'updated_at'> & Written & { account_id?: string | null },
       Partial<Omit<LoanRow, Writable | 'id' | 'user_id' | 'created_at' | 'updated_at'> & Written>
     >;
   }

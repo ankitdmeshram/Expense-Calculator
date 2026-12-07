@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Snackbar from '@mui/material/Snackbar';
+import type { AccountOption } from '@/shared/components/AccountSelect';
 import { getErrorMessage } from '@/shared/utils/getErrorMessage';
 import { EmiPayDialog } from '../components/EmiPayDialog';
 import { loanService } from '../services/loanService';
@@ -16,9 +17,12 @@ interface Notice {
 
 /**
  * Pay / undo for loan EMIs, with the "Mark paid" dialog and a message (with Undo) afterwards.
- * Render `elements` once; `onChanged` runs after anything changed.
+ * Render `elements` once; `onChanged` runs after anything changed. `accounts`: what "Mark paid" offers to pay from.
  */
-export function useEmiActions(onChanged: () => void): {
+export function useEmiActions(
+  onChanged: () => void,
+  accounts?: AccountOption[],
+): {
   pay: (loan: Loan) => void;
   undo: (loan: Loan) => void;
   elements: ReactNode;
@@ -46,6 +50,7 @@ export function useEmiActions(onChanged: () => void): {
     <>
       <EmiPayDialog
         loan={paying}
+        accounts={accounts}
         onClose={() => setPaying(null)}
         onPaid={({ loan }) => {
           setPaying(null);

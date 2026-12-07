@@ -15,6 +15,8 @@ export const expenseFormSchema = z.object({
   categoryId: z.string().min(1, 'Pick a category'),
   date: z.iso.date('Pick a date'),
   note: z.string().trim().max(500, 'Note is too long'),
+  /** '' while no account is picked. */
+  accountId: z.string(),
 });
 
 /** What the form fields hold (amount as text). */

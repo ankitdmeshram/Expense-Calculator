@@ -38,6 +38,13 @@ export interface Account {
   previousDate: ISODateString | null;
   /** How many balances were entered. */
   entries: number;
+  /**
+   * Today's balance: the latest one entered plus what moved after that day (expenses paid from it, transfers).
+   * For a liability: what is owed now.
+   */
+  liveBalance: number | null;
+  /** What moved after `balanceDate`: money in (transfers in) and out (expenses paid from it, transfers out). */
+  since: { moneyIn: number; moneyOut: number; count: number };
   createdAt: string;
 }
 
@@ -61,6 +68,48 @@ export interface BalanceEntry {
   accountId: ID;
   asOf: ISODateString;
   balance: number;
+  note: string | null;
+  /**
+   * What the app expected that day: the balance before plus what moved in between; null for the first.
+   * `balance − expected` moved without being recorded.
+   */
+  expected: number | null;
+}
+
+/** One line of an account's activity: an expense paid from it, or a transfer in or out of it. */
+export interface ActivityItem {
+  kind: 'expense' | 'income' | 'transfer_in' | 'transfer_out' | 'balance';
+  /** The expense's, income's or transfer's id; for a balance entered, its date. */
+  id: ID;
+  date: ISODateString;
+  /** The expense's or income's title, or the other account's name. */
+  title: string;
+  /** For a balance entered: the balance. */
+  amount: number;
+  /** Expense: its category. Income: its source. Transfer or balance: its note. */
+  detail: string | null;
+  /** The balance right after it (for what you owe: owed); null before the first balance. */
+  balanceAfter: number | null;
+  /** A balance entered: it minus what was expected; null for the first one. */
+  unrecorded?: number | null;
+}
+
+/** Money moved between two of your accounts (a card bill paid, cash withdrawn…): not spending. */
+export interface Transfer {
+  id: ID;
+  from: { id: ID; name: string; type: AccountType };
+  to: { id: ID; name: string; type: AccountType };
+  amount: number;
+  date: ISODateString;
+  note: string | null;
+  createdAt: string;
+}
+
+export interface TransferInput {
+  fromAccountId: ID;
+  toAccountId: ID;
+  amount: number;
+  date: ISODateString;
   note: string | null;
 }
 

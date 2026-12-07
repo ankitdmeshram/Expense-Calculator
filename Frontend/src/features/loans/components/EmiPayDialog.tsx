@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
@@ -11,6 +11,7 @@ import DialogTitle from '@mui/material/DialogTitle';
 import InputAdornment from '@mui/material/InputAdornment';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
+import { AccountSelect, type AccountOption } from '@/shared/components/AccountSelect';
 import { todayISO } from '@/shared/utils/dates';
 import { currencySymbol, formatCurrency } from '@/shared/utils/formatCurrency';
 import { formatDate } from '@/shared/utils/formatDate';
@@ -25,21 +26,27 @@ const money = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
 const toFormValues = (loan: Loan | null): EmiPaymentFormInput => ({
   amount: loan ? money(loan.nextAmount ?? loan.emi) : '',
   paidOn: todayISO(),
+  accountId: loan?.account?.id ?? '',
   note: '',
 });
+
+const NO_ACCOUNTS: AccountOption[] = [];
 
 interface EmiPayDialogProps {
   /** The loan whose next EMI is being paid; null keeps the dialog closed. */
   loan: Loan | null;
+  /** Accounts it can be paid from (open ones). None: the field is hidden and the default account is used. */
+  accounts?: AccountOption[];
   onClose: () => void;
   onPaid: (result: EmiPaymentResult) => void;
 }
 
 /** "Mark paid" for an EMI: confirm the amount and the date; records it as an expense. */
-export function EmiPayDialog({ loan, onClose, onPaid }: EmiPayDialogProps) {
+export function EmiPayDialog({ loan, accounts = NO_ACCOUNTS, onClose, onPaid }: EmiPayDialogProps) {
   const [serverError, setServerError] = useState<string | null>(null);
   const {
     register,
+    control,
     handleSubmit,
     reset,
     formState: { errors, isSubmitting },
@@ -58,11 +65,13 @@ export function EmiPayDialog({ loan, onClose, onPaid }: EmiPayDialogProps) {
     onClose();
   };
 
-  const onSubmit = handleSubmit(async ({ note, ...values }) => {
+  const onSubmit = handleSubmit(async ({ note, accountId, ...values }) => {
     if (!loan) return;
     setServerError(null);
+    // No accounts offered: leave it out, so the loan's own account is used.
+    const from = accounts.length ? { accountId: accountId || null } : {};
     try {
-      const result = await loanService.pay(loan.id, { ...values, note: note || null });
+      const result = await loanService.pay(loan.id, { ...values, ...from, note: note || null });
       onPaid(result);
     } catch (error) {
       setServerError(getErrorMessage(error));
@@ -114,6 +123,15 @@ export function EmiPayDialog({ loan, onClose, onPaid }: EmiPayDialogProps) {
                 slotProps={{ inputLabel: { shrink: true } }}
               />
             </Stack>
+            {accounts.length > 0 && (
+              <Controller
+                name="accountId"
+                control={control}
+                render={({ field: { ref, ...field } }) => (
+                  <AccountSelect label="Paid from" {...field} inputRef={ref} options={accounts} />
+                )}
+              />
+            )}
             <TextField
               label="Note (optional)"
               placeholder="e.g. Auto-debit, late fee included"

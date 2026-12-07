@@ -2,8 +2,11 @@ import type { Request, Response } from 'express';
 import { parseOrThrow } from '../../shared/validation/parse.js';
 import {
   accountIdParamsSchema,
+  activityQuerySchema,
   balanceParamsSchema,
+  expectedQuerySchema,
   netWorthQuerySchema,
+  todayQuerySchema,
   type AccountCreateDto,
   type AccountDto,
   type BalancesDto,
@@ -18,7 +21,18 @@ export class AccountController {
   constructor(private readonly accounts: AccountService) {}
 
   list = async (req: Request, res: Response) => {
-    res.json(await this.accounts.list(req.auth!.userId));
+    const { today } = parseOrThrow(todayQuerySchema, req.query);
+    res.json(await this.accounts.list(req.auth!.userId, today));
+  };
+
+  expected = async (req: Request, res: Response) => {
+    const { asOf } = parseOrThrow(expectedQuerySchema, req.query);
+    res.json(await this.accounts.expected(req.auth!.userId, asOf));
+  };
+
+  activity = async (req: WithId<unknown>, res: Response) => {
+    const { limit } = parseOrThrow(activityQuerySchema, req.query);
+    res.json(await this.accounts.activity(req.auth!.userId, idOf(req), limit));
   };
 
   create = async (req: Request<object, unknown, AccountCreateDto>, res: Response) => {

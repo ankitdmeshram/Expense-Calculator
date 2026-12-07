@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import type { Db } from '../../db/knex.js';
+import type { AccountType } from '../accounts/account.table.js';
 import type { LoanRow } from './loan.table.js';
 import type { LoanData, LoanEntity } from './loan.types.js';
 
@@ -17,6 +18,7 @@ export interface EmiPayment {
   amount: number;
   categoryId: string;
   date: string;
+  accountId: string | null;
   note: string | null;
 }
 
@@ -45,6 +47,8 @@ type Row = LoanRow & {
   category_color: string;
   paid_count: number | string | null;
   total_paid: number | string | null;
+  account_name: string | null;
+  account_type: AccountType | null;
 };
 
 const isoDate = (d: Date) => d.toISOString().slice(0, 10);
@@ -65,6 +69,7 @@ const toEntity = (r: Row): LoanEntity => ({
   startDate: isoDate(r.start_date),
   nextDueDate: isoDate(r.next_due_date),
   note: r.note,
+  account: r.account_id ? { id: r.account_id, name: r.account_name!, type: r.account_type! } : null,
   paidCount: Number(r.paid_count ?? 0),
   totalPaid: Number(r.total_paid ?? 0),
   createdAt: r.created_at,
@@ -83,6 +88,7 @@ const toColumns = (d: LoanData, s: LoanSchedule) => ({
   emi_day: s.emiDay,
   start_date: s.startDate,
   next_due_date: s.nextDueDate,
+  account_id: d.accountId,
   note: d.note,
 });
 
@@ -100,6 +106,7 @@ export class KnexLoanRepository implements LoanRepository {
     return this.db('loans as l')
       .join('categories as c', 'c.id', 'l.category_id')
       .leftJoin(paid, 'p.loan_id', 'l.id')
+      .leftJoin('accounts as a', 'a.id', 'l.account_id')
       .where('l.user_id', userId)
       .select<Row[]>(
         'l.*',
@@ -108,6 +115,8 @@ export class KnexLoanRepository implements LoanRepository {
         'c.color as category_color',
         'p.paid_count',
         'p.total_paid',
+        'a.name as account_name',
+        'a.type as account_type',
       );
   }
 
@@ -152,6 +161,7 @@ export class KnexLoanRepository implements LoanRepository {
         category_id: payment.categoryId,
         expense_date: payment.date,
         note: payment.note,
+        account_id: payment.accountId,
         loan_id: id,
         due_date: due,
       });

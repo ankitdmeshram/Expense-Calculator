@@ -14,7 +14,11 @@ import type { ExpenseService } from './expenseService.types';
  */
 const delay = (ms = 300) => new Promise((resolve) => setTimeout(resolve, ms));
 
-type StoredExpense = Omit<Expense, 'category'> & { categoryId?: string; category?: string | CategoryRef };
+type StoredExpense = Omit<Expense, 'category' | 'account'> & {
+  categoryId?: string;
+  category?: string | CategoryRef;
+  accountId?: string | null;
+};
 
 function storageKey(): string {
   const token = tokenStorage.get();
@@ -33,7 +37,9 @@ function toExpense(stored: StoredExpense, all: CategoryRef[]): Expense {
   const id = categoryIdOf(stored);
   const category = all.find((c) => c.id === id) ?? all.find((c) => c.id === MOCK_FALLBACK_CATEGORY_ID)!;
   const { title, amount, date, note, createdAt } = stored;
-  return { id: stored.id, title, amount, category, date, note, createdAt };
+  // The mock doesn't know accounts' names: keep the id, name it generically.
+  const account = stored.accountId ? { id: stored.accountId, name: 'Account', type: 'bank' } : null;
+  return { id: stored.id, title, amount, category, date, note, account, createdAt };
 }
 
 function checkCategory(id: string) {
@@ -52,6 +58,7 @@ const toStored = (input: ExpenseInput) => ({
   categoryId: input.categoryId,
   date: input.date,
   note: input.note || null,
+  accountId: input.accountId ?? null,
 });
 
 export const mockExpenseService: ExpenseService = {

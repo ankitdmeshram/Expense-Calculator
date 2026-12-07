@@ -29,6 +29,11 @@ export const expenseBodySchema = z
       .nullish()
       .transform((v) => v || null)
       .meta({ example: 'Weekly shopping' }),
+    accountId: z
+      .uuid('Pick an account')
+      .nullish()
+      .transform((v) => v ?? null)
+      .meta({ description: 'The account that paid it (optional): its balance goes down (a card’s owed goes up)' }),
   })
   .meta({ id: 'ExpenseRequest' });
 
@@ -39,8 +44,15 @@ export const expenseIdParamsSchema = z.object({
 export const listExpensesQuerySchema = paginationQuerySchema
   .extend({
     categoryId: categoryIdSchema.optional(),
-    from: z.iso.date('Use the format YYYY-MM-DD').optional().meta({ description: 'Only expenses on or after this date' }),
-    to: z.iso.date('Use the format YYYY-MM-DD').optional().meta({ description: 'Only expenses on or before this date' }),
+    accountId: z.uuid('Invalid account id').optional().meta({ description: 'Only those paid from this account' }),
+    from: z.iso
+      .date('Use the format YYYY-MM-DD')
+      .optional()
+      .meta({ description: 'Only expenses on or after this date' }),
+    to: z.iso
+      .date('Use the format YYYY-MM-DD')
+      .optional()
+      .meta({ description: 'Only expenses on or before this date' }),
     ...conditionsQueryShape,
   })
   .refine(({ from, to }) => !from || !to || from <= to, { message: '“from” must be on or before “to”', path: ['to'] });
@@ -53,6 +65,10 @@ export const publicExpenseSchema = z
     category: categoryRefSchema,
     date: z.iso.date().meta({ example: '2026-12-07' }),
     note: z.string().nullable().meta({ example: 'Weekly shopping' }),
+    account: z
+      .object({ id: z.uuid(), name: z.string(), type: z.string() })
+      .nullable()
+      .meta({ description: 'The account that paid it' }),
     createdAt: z.iso.datetime(),
   })
   .meta({ id: 'Expense' });

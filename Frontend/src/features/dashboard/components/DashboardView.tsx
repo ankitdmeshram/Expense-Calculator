@@ -15,8 +15,9 @@ import AccountBalanceWalletOutlined from '@mui/icons-material/AccountBalanceWall
 import CalendarTodayOutlined from '@mui/icons-material/CalendarTodayOutlined';
 import EmojiEventsOutlined from '@mui/icons-material/EmojiEventsOutlined';
 import ReceiptLongOutlined from '@mui/icons-material/ReceiptLongOutlined';
-import { NetWorthCard } from '@/features/accounts';
+import { NetWorthCard, useAccountOptions } from '@/features/accounts';
 import { useCategories } from '@/features/categories';
+import { CashFlowCard } from '@/features/income';
 import {
   ConditionsBar,
   ExpenseFormDialog,
@@ -56,10 +57,19 @@ interface DashboardViewProps {
   loansPath: string;
   /** The Accounts page, for the net worth card. */
   accountsPath: string;
+  /** The Income page, for the cash flow card. */
+  incomePath: string;
 }
 
 /** Spending overview for a chosen period: headline numbers, charts and the latest expenses. */
-export function DashboardView({ expensesPath, subscriptionsPath, loansPath, accountsPath }: DashboardViewProps) {
+export function DashboardView({
+  expensesPath,
+  incomePath,
+  subscriptionsPath,
+  loansPath,
+  accountsPath,
+}: DashboardViewProps) {
+  const accountOptions = useAccountOptions();
   // The period lives in the URL (?period=last-month, or ?period=custom&from=…&to=…),
   // so it survives reloads and can be shared.
   const [searchParams, setSearchParams] = useSearchParams();
@@ -268,15 +278,39 @@ export function DashboardView({ expensesPath, subscriptionsPath, loansPath, acco
           </ChartCard>
         </Grid>
 
-        {/* Two by two: what's due and net worth, then spending by weekday and the latest expenses. */}
+        {/* Two by two: money in vs out and net worth, then what's due and the latest expenses; weekdays below. */}
         <Grid size={{ xs: 12, md: 6 }}>
-          {/* Paying a bill or an EMI adds an expense, so everything here reloads. */}
-          <UpcomingPaymentsCard subscriptionsPath={subscriptionsPath} loansPath={loansPath} onChanged={reload} />
+          <CashFlowCard
+            range={range}
+            spent={summary ? summary.total.amount : null}
+            filtered={filtered}
+            incomePath={incomePath}
+            reloadToken={reloadToken}
+          />
         </Grid>
         <Grid size={{ xs: 12, md: 6 }}>
           <NetWorthCard accountsPath={accountsPath} />
         </Grid>
         <Grid size={{ xs: 12, md: 6 }}>
+          {/* Paying a bill or an EMI adds an expense, so everything here reloads. */}
+          <UpcomingPaymentsCard
+            subscriptionsPath={subscriptionsPath}
+            loansPath={loansPath}
+            onChanged={reload}
+            accountOptions={accountOptions}
+          />
+        </Grid>
+        <Grid size={{ xs: 12, md: 6 }}>
+          <RecentExpenses
+            expensesPath={expensesPath}
+            height={chartHeight}
+            reloadToken={reloadToken}
+            conditions={conditions}
+            onChanged={refetch}
+            accountOptions={accountOptions}
+          />
+        </Grid>
+        <Grid size={12}>
           <ChartCard
             title="By day of the week"
             subtitle="Which days you spend the most"
@@ -287,15 +321,6 @@ export function DashboardView({ expensesPath, subscriptionsPath, loansPath, acco
             {summary && <WeekdayChart summary={summary} height={chartHeight} />}
           </ChartCard>
         </Grid>
-        <Grid size={{ xs: 12, md: 6 }}>
-          <RecentExpenses
-            expensesPath={expensesPath}
-            height={chartHeight}
-            reloadToken={reloadToken}
-            conditions={conditions}
-            onChanged={refetch}
-          />
-        </Grid>
       </Grid>
 
       <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 2 }}>
@@ -305,6 +330,7 @@ export function DashboardView({ expensesPath, subscriptionsPath, loansPath, acco
       <ExpenseFormDialog
         open={adding}
         categories={categories}
+        accounts={accountOptions}
         onCategoryCreated={refetchCategories}
         onClose={() => setAdding(false)}
         onSaved={(expense) => {

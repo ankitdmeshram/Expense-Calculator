@@ -14,6 +14,7 @@ import TextField from '@mui/material/TextField';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
 import { CategoryAvatar, type CategoryRef } from '@/features/categories';
+import { AccountSelect, withAccount, type AccountOption } from '@/shared/components/AccountSelect';
 import { todayISO } from '@/shared/utils/dates';
 import { currencySymbol } from '@/shared/utils/formatCurrency';
 import { getErrorMessage } from '@/shared/utils/getErrorMessage';
@@ -37,24 +38,38 @@ const toFormValues = (s?: Subscription | null): SubscriptionFormInput =>
         categoryId: s.category.id,
         intervalMonths: String(s.intervalMonths),
         nextDueDate: s.nextDueDate,
+        accountId: s.account?.id ?? '',
         note: s.note ?? '',
       }
-    : { name: '', amount: '', categoryId: DEFAULT_CATEGORY_ID, intervalMonths: '1', nextDueDate: todayISO(), note: '' };
+    : {
+        name: '',
+        amount: '',
+        categoryId: DEFAULT_CATEGORY_ID,
+        intervalMonths: '1',
+        nextDueDate: todayISO(),
+        accountId: '',
+        note: '',
+      };
 
 interface SubscriptionFormDialogProps {
   open: boolean;
   /** Edit this one; add a new one when omitted. */
   subscription?: Subscription | null;
   categories: CategoryRef[];
+  /** Accounts it can be paid from (open ones). None: the field is hidden. */
+  accounts?: AccountOption[];
   onClose: () => void;
   onSaved: (subscription: Subscription) => void;
 }
+
+const NO_ACCOUNTS: AccountOption[] = [];
 
 /** Add or edit a subscription. */
 export function SubscriptionFormDialog({
   open,
   subscription,
   categories,
+  accounts = NO_ACCOUNTS,
   onClose,
   onSaved,
 }: SubscriptionFormDialogProps) {
@@ -82,6 +97,8 @@ export function SubscriptionFormDialog({
     return extra && !categories.some((c) => c.id === extra.id) ? [...categories, extra] : categories;
   }, [categories, subscription]);
 
+  const accountOptions = useMemo(() => withAccount(accounts, subscription?.account), [accounts, subscription]);
+
   // An odd interval (e.g. 5 months, set through the API) still shows in the menu.
   const intervals = useMemo(() => {
     const months = subscription?.intervalMonths;
@@ -96,9 +113,9 @@ export function SubscriptionFormDialog({
     onClose();
   };
 
-  const onSubmit = handleSubmit(async ({ note, ...values }) => {
+  const onSubmit = handleSubmit(async ({ note, accountId, ...values }) => {
     setServerError(null);
-    const input = { ...values, note: note || null };
+    const input = { ...values, accountId: accountId || null, note: note || null };
     try {
       const saved = subscription
         ? await subscriptionService.update(subscription.id, input)
@@ -190,6 +207,21 @@ export function SubscriptionFormDialog({
                 </TextField>
               )}
             />
+            {accountOptions.length > 0 && (
+              <Controller
+                name="accountId"
+                control={control}
+                render={({ field: { ref, ...field } }) => (
+                  <AccountSelect
+                    label="Pays from (optional)"
+                    {...field}
+                    inputRef={ref}
+                    options={accountOptions}
+                    helperText="“Mark paid” takes it from this account (you can change it there)"
+                  />
+                )}
+              />
+            )}
             <TextField
               label="Note (optional)"
               placeholder="e.g. Family plan, renews via card ending 1234"

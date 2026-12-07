@@ -18,6 +18,7 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
 import { CategoryAvatar, type CategoryRef } from '@/features/categories';
 import { HttpError } from '@/services/http/httpClient';
+import { AccountSelect, withAccount, type AccountOption } from '@/shared/components/AccountSelect';
 import { todayISO } from '@/shared/utils/dates';
 import { shiftBillingDate } from '@/shared/utils/dueDates';
 import { currencySymbol, formatCurrency } from '@/shared/utils/formatCurrency';
@@ -50,6 +51,7 @@ const toFormValues = (loan?: Loan | null): LoanFormInput =>
         categoryId: loan.category.id,
         firstEmiDate: loan.firstEmiDate,
         instalmentsPaid: String(loan.instalmentsPaid),
+        accountId: loan.account?.id ?? '',
         note: loan.note ?? '',
       }
     : {
@@ -63,6 +65,7 @@ const toFormValues = (loan?: Loan | null): LoanFormInput =>
         categoryId: DEFAULT_CATEGORY_ID,
         firstEmiDate: todayISO(),
         instalmentsPaid: '0',
+        accountId: '',
         note: '',
       };
 
@@ -84,15 +87,27 @@ interface LoanFormDialogProps {
   /** Edit this one; add a new one when omitted. */
   loan?: Loan | null;
   categories: CategoryRef[];
+  /** Accounts EMIs can be paid from (open ones). None: the field is hidden. */
+  accounts?: AccountOption[];
   onClose: () => void;
   onSaved: (loan: Loan) => void;
 }
+
+const NO_ACCOUNTS: AccountOption[] = [];
 
 /**
  * Add or edit a loan. The EMI is worked out from the amount, rate and tenure as you type; it can be
  * overwritten with the figure on the loan statement (banks round). A preview shows what the loan costs.
  */
-export function LoanFormDialog({ open, loan, categories, onClose, onSaved }: LoanFormDialogProps) {
+export function LoanFormDialog({
+  open,
+  loan,
+  categories,
+  accounts = NO_ACCOUNTS,
+  onClose,
+  onSaved,
+}: LoanFormDialogProps) {
+  const accountOptions = useMemo(() => withAccount(accounts, loan?.account), [accounts, loan]);
   const isEdit = !!loan;
   const fullScreen = useMediaQuery(useTheme().breakpoints.down('sm'));
   const [serverError, setServerError] = useState<string | null>(null);
@@ -154,9 +169,9 @@ export function LoanFormDialog({ open, loan, categories, onClose, onSaved }: Loa
     onClose();
   };
 
-  const onSubmit = handleSubmit(async ({ note, ...values }) => {
+  const onSubmit = handleSubmit(async ({ note, accountId, ...values }) => {
     setServerError(null);
-    const input = { ...values, note: note || null };
+    const input = { ...values, accountId: accountId || null, note: note || null };
     try {
       const saved = loan ? await loanService.update(loan.id, input) : await loanService.create(input);
       onSaved(saved);
@@ -362,6 +377,21 @@ export function LoanFormDialog({ open, loan, categories, onClose, onSaved }: Loa
               </Box>
             )}
 
+            {accountOptions.length > 0 && (
+              <Controller
+                name="accountId"
+                control={control}
+                render={({ field: { ref, ...field } }) => (
+                  <AccountSelect
+                    label="EMIs paid from (optional)"
+                    {...field}
+                    inputRef={ref}
+                    options={accountOptions}
+                    helperText="“Mark paid” takes the EMI from this account (you can change it there)"
+                  />
+                )}
+              />
+            )}
             <TextField
               label="Note (optional)"
               placeholder="e.g. Loan account ending 4821, auto-debit from savings"

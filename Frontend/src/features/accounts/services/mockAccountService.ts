@@ -37,6 +37,9 @@ function toAccount(s: Stored, balances: BalanceEntry[]): Account {
     previousBalance: own[1]?.balance ?? null,
     previousDate: own[1]?.asOf ?? null,
     entries: own.length,
+    // The mock doesn't apply expenses or transfers: the live balance is the latest one entered.
+    liveBalance: own[0]?.balance ?? null,
+    since: { moneyIn: 0, moneyOut: 0, count: 0 },
   };
 }
 
@@ -84,7 +87,7 @@ export const mockAccountService: AccountService = {
     checkName(store, input.name);
     const s: Stored = { ...input, id: crypto.randomUUID(), archivedAt: null, createdAt: new Date().toISOString() };
     store.accounts.push(s);
-    store.balances.push({ accountId: s.id, asOf: balanceDate, balance, note: null });
+    store.balances.push({ accountId: s.id, asOf: balanceDate, balance, note: null, expected: null });
     write(store);
     return one(store, s.id);
   },
@@ -129,7 +132,26 @@ export const mockAccountService: AccountService = {
     await delay();
     const store = read();
     find(store, id);
-    return store.balances.filter((b) => b.accountId === id).sort(newestFirst);
+    const own = store.balances.filter((b) => b.accountId === id).sort(newestFirst);
+    return own.map((b, i) => ({ ...b, expected: own[i + 1]?.balance ?? null }));
+  },
+
+  async expected(asOf) {
+    await delay();
+    const store = read();
+    return Object.fromEntries(
+      store.accounts
+        .filter((a) => !a.archivedAt)
+        .map((a) => [
+          a.id,
+          store.balances.filter((b) => b.accountId === a.id && b.asOf < asOf).sort(newestFirst)[0]?.balance ?? null,
+        ]),
+    );
+  },
+
+  async activity() {
+    await delay();
+    return [];
   },
 
   async saveBalances({ asOf, entries }) {
@@ -142,7 +164,7 @@ export const mockAccountService: AccountService = {
         });
       }
       store.balances = store.balances.filter((b) => !(b.accountId === e.accountId && b.asOf === asOf));
-      store.balances.push({ accountId: e.accountId, asOf, balance: e.balance, note: e.note ?? null });
+      store.balances.push({ accountId: e.accountId, asOf, balance: e.balance, note: e.note ?? null, expected: null });
     }
     write(store);
     return store.accounts.map((a) => toAccount(a, store.balances)).sort(order);

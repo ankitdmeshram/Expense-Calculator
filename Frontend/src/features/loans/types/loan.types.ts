@@ -1,5 +1,5 @@
 import type { CategoryRef } from '@/features/categories';
-import type { Expense } from '@/features/expenses';
+import type { Expense, ExpenseAccount } from '@/features/expenses';
 import type { ID, ISODateString } from '@/shared/types/common';
 
 // Mirrors Backend/src/modules/loans/loan.types.ts (PublicLoan).
@@ -27,6 +27,8 @@ export interface Loan {
   /** The next unpaid EMI (past the last one once repaid). */
   nextDueDate: ISODateString;
   note: string | null;
+  /** EMIs are paid from this account by default; null: not tracked. */
+  account: ExpenseAccount | null;
   /** EMIs paid through the app, and their total. */
   paidCount: number;
   totalPaid: number;
@@ -66,6 +68,8 @@ export interface LoanInput {
   firstEmiDate: ISODateString;
   /** EMIs already paid; the next one is the one to pay. */
   instalmentsPaid: number;
+  /** EMIs are paid from this account by default. */
+  accountId: ID | null;
   note: string | null;
 }
 
@@ -73,6 +77,8 @@ export interface LoanInput {
 export interface EmiPaymentInput {
   amount: number;
   paidOn: ISODateString;
+  /** Paid from this account (null: not tracked). Left out: the loan's own account. */
+  accountId?: ID | null;
   note?: string | null;
 }
 

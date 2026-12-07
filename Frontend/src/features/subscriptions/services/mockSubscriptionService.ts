@@ -12,8 +12,9 @@ import type { SubscriptionService } from './subscriptionService.types';
  */
 const delay = (ms = 250) => new Promise((resolve) => setTimeout(resolve, ms));
 
-type Stored = Omit<Subscription, 'category' | 'monthlyCost' | 'paidCount' | 'totalPaid'> & {
+type Stored = Omit<Subscription, 'category' | 'account' | 'monthlyCost' | 'paidCount' | 'totalPaid'> & {
   categoryId: string;
+  accountId?: string | null;
   /** due date → the expense that paid it */
   payments: Record<string, { expenseId: string; amount: number }>;
 };
@@ -29,12 +30,14 @@ const write = (items: Stored[]) => localStorage.setItem(key(), JSON.stringify(it
 const STATUS_ORDER = { active: 0, paused: 1, cancelled: 2 };
 
 function toSubscription(s: Stored): Subscription {
-  const { categoryId, payments, ...rest } = s;
+  const { categoryId, accountId, payments, ...rest } = s;
   const category = mockCategoryStore.find(categoryId) ?? mockCategoryStore.find(MOCK_FALLBACK_CATEGORY_ID)!;
   const paid = Object.values(payments);
   return {
     ...rest,
     category,
+    // The mock doesn't know accounts' names: keep the id, name it generically.
+    account: accountId ? { id: accountId, name: 'Account', type: 'bank' } : null,
     paidCount: paid.length,
     totalPaid: paid.reduce((sum, p) => sum + p.amount, 0),
     monthlyCost: Math.round((s.amount / s.intervalMonths) * 100) / 100,
@@ -120,7 +123,7 @@ export const mockSubscriptionService: SubscriptionService = {
     write(read().filter((x) => x.id !== id));
   },
 
-  async pay(id, { amount, paidOn, note }) {
+  async pay(id, { amount, paidOn, note, accountId }) {
     await delay();
     const s = active(id);
     const expense = await expenseService.create({
@@ -129,6 +132,7 @@ export const mockSubscriptionService: SubscriptionService = {
       categoryId: s.categoryId,
       date: paidOn,
       note: note ?? null,
+      accountId: accountId === undefined ? (s.accountId ?? null) : accountId,
     });
     const due = s.nextDueDate;
     const subscription = save({

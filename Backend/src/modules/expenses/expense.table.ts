@@ -9,6 +9,7 @@ export interface ExpenseRow {
   category_id: string; // FK to categories.id
   expense_date: Date; // DATE, read as UTC midnight (connection timezone is 'Z')
   note: string | null;
+  account_id: string | null; // the account that paid it, if given
   subscription_id: string | null; // set when this expense paid a subscription bill
   loan_id: string | null; // set when this expense paid a loan EMI
   due_date: Date | null; // …and which bill or EMI (its due date)
@@ -22,9 +23,10 @@ declare module 'knex/types/tables.js' {
   interface Tables {
     expenses: Knex.CompositeTableType<
       ExpenseRow,
-      Omit<ExpenseRow, Link | 'amount' | 'expense_date' | 'created_at' | 'updated_at'> & {
+      Omit<ExpenseRow, Link | 'account_id' | 'amount' | 'expense_date' | 'created_at' | 'updated_at'> & {
         amount: number;
         expense_date: string;
+        account_id?: string | null;
         subscription_id?: string | null;
         loan_id?: string | null;
         due_date?: string | null;

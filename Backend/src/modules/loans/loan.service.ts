@@ -1,4 +1,6 @@
 import { AppError } from '../../shared/errors/AppError.js';
+import type { AccountRepository } from '../accounts/account.repository.js';
+import { checkAccountChoice, resolvePayFrom } from '../accounts/accountChoice.js';
 import type { CategoryRepository } from '../categories/category.repository.js';
 import type { ExpenseRepository } from '../expenses/expense.repository.js';
 import { toPublicExpense, type PublicExpense } from '../expenses/expense.types.js';
@@ -47,6 +49,7 @@ export class LoanService {
     private readonly loans: LoanRepository,
     private readonly categories: Pick<CategoryRepository, 'findAccessible'>,
     private readonly expenses: Pick<ExpenseRepository, 'findById'>,
+    private readonly accounts: Pick<AccountRepository, 'findById'>,
   ) {}
 
   /** Loans still being repaid first (soonest EMI first), then repaid ones. */
@@ -69,7 +72,7 @@ export class LoanService {
    */
   async update(userId: string, id: string, dto: LoanDto): Promise<PublicLoan> {
     const current = await this.find(userId, id);
-    const data = await this.toData(userId, dto);
+    const data = await this.toData(userId, dto, current.account?.id);
     const next = this.nextDue(data, dto.instalmentsPaid);
     const moved = next !== current.nextDueDate || data.firstEmiDate !== current.firstEmiDate;
     const schedule: LoanSchedule = {
@@ -87,21 +90,26 @@ export class LoanService {
     if (!(await this.loans.delete(userId, id))) throw this.notFound();
   }
 
-  /** Records an expense for the next EMI and moves on to the one after. */
+  /**
+   * Records an expense for the next EMI and moves on to the one after. It is paid from `accountId`, or the
+   * loan's own account (if still open) when that is left out.
+   */
   async pay(
     userId: string,
     id: string,
-    { amount, paidOn, note }: LoanPayDto,
+    { amount, paidOn, note, accountId }: LoanPayDto,
   ): Promise<{ loan: PublicLoan; expense: PublicExpense }> {
     const entity = await this.find(userId, id);
     const loan = toPublicLoan(entity);
     if (loan.completed) throw AppError.conflict('This loan is already repaid.');
+    const from = await resolvePayFrom(this.accounts, userId, accountId, entity.account?.id);
     const suffix = ` · EMI ${loan.instalmentsPaid + 1}/${loan.instalments}`;
     const payment = {
       title: entity.name.slice(0, 100 - suffix.length) + suffix,
       amount,
       categoryId: entity.category.id,
       date: paidOn,
+      accountId: from,
       note,
     };
     const next = shiftBillingDate(entity.nextDueDate, 1, entity.emiDay);
@@ -139,10 +147,15 @@ export class LoanService {
    * The category must be a built-in or one of the user's own. A missing EMI is calculated; a given one must
    * repay the loan within the tenure (a rupee or so below the exact figure is fine: banks round).
    */
-  private async toData(userId: string, { note, emi, instalmentsPaid, ...dto }: LoanDto): Promise<LoanData> {
+  private async toData(
+    userId: string,
+    { note, emi, instalmentsPaid, accountId, ...dto }: LoanDto,
+    keptAccount?: string,
+  ): Promise<LoanData> {
     if (!(await this.categories.findAccessible(userId, dto.categoryId))) {
       throw AppError.validation({ categoryId: ['Pick a category'] });
     }
+    await checkAccountChoice(this.accounts, userId, accountId, 'accountId', [keptAccount]);
     if (dto.disbursedAmount !== null && dto.disbursedAmount > dto.principal) {
       throw AppError.validation({ disbursedAmount: ['Can’t be more than the sanctioned amount'] });
     }
@@ -159,7 +172,7 @@ export class LoanService {
     if (instalmentsPaid > schedule.length) {
       throw AppError.validation({ instalmentsPaid: [`This loan has only ${schedule.length} EMIs`] });
     }
-    return { ...dto, emi: chosen, note: note ?? null };
+    return { ...dto, emi: chosen, accountId: accountId ?? null, note: note ?? null };
   }
 
   private notFound() {

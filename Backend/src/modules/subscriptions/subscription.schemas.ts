@@ -3,6 +3,21 @@ import { CATEGORY_ID_PATTERN, categoryRefSchema } from '../categories/category.s
 import { amountSchema } from '../expenses/expense.schemas.js';
 import { MAX_INTERVAL_MONTHS } from './subscription.types.js';
 
+/** Where the money comes from: one of the user's open accounts, or null (not tracked). */
+export const payFromSchema = z
+  .uuid('Pick one of your accounts')
+  .nullish()
+  .transform((v) => v ?? null);
+
+/** In "Mark paid": left out = the default account; null = not tracked this time. */
+export const paidFromSchema = z
+  .uuid('Pick one of your accounts')
+  .nullable()
+  .optional()
+  .meta({ description: 'The account it was paid from. Left out: the default one; null: not tracked.' });
+
+const accountRefSchema = z.object({ id: z.uuid(), name: z.string(), type: z.string() });
+
 const noteSchema = z
   .string()
   .trim()
@@ -27,6 +42,7 @@ export const subscriptionBodySchema = z
     nextDueDate: z.iso
       .date('Use the format YYYY-MM-DD')
       .meta({ example: '2026-12-15', description: 'The next bill; its day of the month becomes the billing day' }),
+    accountId: payFromSchema.meta({ description: 'Pays from this account by default (optional)' }),
     note: noteSchema.meta({ example: 'Family plan' }),
   })
   .meta({ id: 'SubscriptionRequest' });
@@ -36,6 +52,7 @@ export const payBodySchema = z
   .object({
     amount: amountSchema.meta({ example: 649 }),
     paidOn: z.iso.date('Use the format YYYY-MM-DD').meta({ example: '2026-12-15', description: 'The expense date' }),
+    accountId: paidFromSchema,
     note: noteSchema,
   })
   .meta({ id: 'SubscriptionPaymentRequest' });
@@ -58,6 +75,7 @@ export const publicSubscriptionSchema = z
     nextDueDate: z.iso.date().meta({ description: 'The next bill not yet paid or skipped' }),
     status: z.enum(['active', 'paused', 'cancelled']),
     note: z.string().nullable(),
+    account: accountRefSchema.nullable().meta({ description: 'Pays from this account by default' }),
     paidCount: z.int().meta({ description: 'Bills paid through the app' }),
     totalPaid: z.number(),
     monthlyCost: z.number().meta({ description: 'amount ÷ intervalMonths', example: 649 }),

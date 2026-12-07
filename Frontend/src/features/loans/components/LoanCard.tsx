@@ -84,6 +84,7 @@ export function LoanCard({ loan, today, onPay, onSchedule, onEdit, onUndo, onDel
             </Typography>
             <Typography variant="body2" color="text.secondary" noWrap>
               {LOAN_TYPES[loan.type].label} · {rateLabel(loan.annualRate)}
+              {loan.account && ` · from ${loan.account.name}`}
             </Typography>
           </Box>
           {loan.completed ? (

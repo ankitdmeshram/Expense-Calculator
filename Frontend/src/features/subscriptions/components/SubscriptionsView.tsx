@@ -24,6 +24,7 @@ import { todayISO } from '@/shared/utils/dates';
 import { formatCurrency } from '@/shared/utils/formatCurrency';
 import { formatDate } from '@/shared/utils/formatDate';
 import { getErrorMessage } from '@/shared/utils/getErrorMessage';
+import type { AccountOption } from '@/shared/components/AccountSelect';
 import { useBillActions } from '../hooks/useBillActions';
 import { useSubscriptions } from '../hooks/useSubscriptions';
 import { subscriptionService } from '../services/subscriptionService';
@@ -51,7 +52,12 @@ const ROW_GRID = {
 } as const;
 
 /** The Subscriptions screen: totals, active subscriptions with their next bill, then paused and cancelled ones. */
-export function SubscriptionsView() {
+interface SubscriptionsViewProps {
+  /** Accounts bills can be paid from (given by the page: accounts are another feature). */
+  accountOptions?: AccountOption[];
+}
+
+export function SubscriptionsView({ accountOptions }: SubscriptionsViewProps) {
   const { data, error, loading, refetch } = useSubscriptions();
   const { data: categories = [] } = useCategories();
   const [today] = useState(todayISO);
@@ -59,7 +65,7 @@ export function SubscriptionsView() {
   const [toDelete, setToDelete] = useState<Subscription | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const actions = useBillActions(refetch);
+  const actions = useBillActions(refetch, accountOptions);
 
   const active = data?.filter((s) => s.status === 'active') ?? [];
   const inactive = data?.filter((s) => s.status !== 'active') ?? [];
@@ -129,6 +135,7 @@ export function SubscriptionsView() {
             </Typography>
             <Typography variant="body2" color="text.secondary" noWrap>
               {intervalLabel(s.intervalMonths)} · {s.category.name}
+              {s.account && ` · from ${s.account.name}`}
               {s.paidCount > 0 && ` · ${formatCurrency(s.totalPaid)} paid`}
             </Typography>
           </Box>
@@ -326,6 +333,7 @@ export function SubscriptionsView() {
         open={editing !== null}
         subscription={editing === 'new' ? null : editing}
         categories={categories}
+        accounts={accountOptions}
         onClose={() => setEditing(null)}
         onSaved={(saved) => {
           setNotice(editing === 'new' ? `Added “${saved.name}”` : `Saved “${saved.name}”`);
