@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { Link as RouterLink } from 'react-router';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -10,12 +11,14 @@ import LinearProgress from '@mui/material/LinearProgress';
 import List from '@mui/material/List';
 import ListItem from '@mui/material/ListItem';
 import ListItemAvatar from '@mui/material/ListItemAvatar';
+import ListItemButton from '@mui/material/ListItemButton';
 import ListItemText from '@mui/material/ListItemText';
 import Snackbar from '@mui/material/Snackbar';
 import Stack from '@mui/material/Stack';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import AddIcon from '@mui/icons-material/Add';
+import ChevronRight from '@mui/icons-material/ChevronRight';
 import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
 import EditOutlined from '@mui/icons-material/EditOutlined';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
@@ -32,8 +35,16 @@ type Notice = { severity: 'success' | 'error'; message: string } | null;
 
 const usage = (count: number) => (count === 0 ? 'No expenses' : `${count} ${count === 1 ? 'expense' : 'expenses'}`);
 
-/** The Categories screen: your own categories (create, edit, delete) and the built-in ones. */
-export function CategoriesView() {
+interface CategoriesViewProps {
+  /** Link to the category's expenses (given by the page: the expenses list is another feature). */
+  expensesLink?: (category: Category) => string;
+}
+
+/**
+ * The Categories screen: your own categories (create, edit, delete) and the built-in ones. A category with
+ * expenses opens them.
+ */
+export function CategoriesView({ expensesLink }: CategoriesViewProps) {
   const { data, error, loading, refetch } = useCategories();
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<Category | null>(null);
@@ -42,6 +53,32 @@ export function CategoriesView() {
   const [notice, setNotice] = useState<Notice>(null);
 
   const own = data?.filter((c) => !c.isDefault) ?? [];
+
+  /** Avatar, name and count; a link to its expenses when it has any. */
+  const row = (category: Category, end?: ReactNode) => {
+    const content = (
+      <>
+        <ListItemAvatar>
+          <CategoryAvatar category={category} />
+        </ListItemAvatar>
+        <ListItemText
+          primary={category.name}
+          secondary={usage(category.expenseCount)}
+          slotProps={{ primary: { noWrap: true } }}
+        />
+        {end}
+      </>
+    );
+    const href = category.expenseCount > 0 ? expensesLink?.(category) : undefined;
+    return href ? (
+      <ListItemButton component={RouterLink} to={href} aria-label={`${category.name}: show its expenses`}>
+        {content}
+      </ListItemButton>
+    ) : (
+      <Box sx={{ display: 'flex', alignItems: 'center', width: 1, px: 2, py: 1 }}>{content}</Box>
+    );
+  };
+  const chevron = expensesLink && <ChevronRight sx={{ color: 'text.disabled', ml: 1 }} />;
   const defaults = data?.filter((c) => c.isDefault) ?? [];
 
   const confirmDelete = async () => {
@@ -109,6 +146,7 @@ export function CategoriesView() {
                 <ListItem
                   key={category.id}
                   divider
+                  disablePadding
                   secondaryAction={
                     <>
                       <Tooltip title="Edit">
@@ -127,16 +165,9 @@ export function CategoriesView() {
                       </Tooltip>
                     </>
                   }
-                  sx={{ pr: 13 }}
+                  sx={{ '& > .MuiListItemButton-root, & > .MuiBox-root': { pr: 13 } }}
                 >
-                  <ListItemAvatar>
-                    <CategoryAvatar category={category} />
-                  </ListItemAvatar>
-                  <ListItemText
-                    primary={category.name}
-                    secondary={usage(category.expenseCount)}
-                    slotProps={{ primary: { noWrap: true } }}
-                  />
+                  {row(category)}
                 </ListItem>
               ))}
             </List>
@@ -152,11 +183,8 @@ export function CategoriesView() {
           <Divider />
           <List disablePadding>
             {defaults.map((category) => (
-              <ListItem key={category.id} divider>
-                <ListItemAvatar>
-                  <CategoryAvatar category={category} />
-                </ListItemAvatar>
-                <ListItemText primary={category.name} secondary={usage(category.expenseCount)} />
+              <ListItem key={category.id} divider disablePadding>
+                {row(category, category.expenseCount > 0 && chevron)}
               </ListItem>
             ))}
           </List>
