@@ -113,6 +113,12 @@ src/
 | POST   | `/api/subscriptions/:id/pay`  | Bearer | `{ amount, paidOn, note? }` | 201 `{ subscription, expense }`; 409 if not active or already handled |
 | POST   | `/api/subscriptions/:id/skip` | Bearer | — | `subscription` (next bill, no expense) |
 | POST   | `/api/subscriptions/:id/undo` | Bearer | — | `{ subscription, removedExpense }`; 409 if nothing to undo |
+| GET    | `/api/loans`                  | Bearer | — | all yours: being repaid (soonest EMI first), then repaid; with `outstanding`, `instalmentsPaid`, `nextAmount`, `endDate`, interest totals |
+| POST   | `/api/loans`                  | Bearer | `{ name, type, principal, annualRate, tenureMonths, emi?, categoryId, firstEmiDate, instalmentsPaid?, note? }` | 201 `loan`; no `emi` = calculated; 422 if the EMI can't repay it in the tenure |
+| PUT    | `/api/loans/:id`              | Bearer | same as POST (all fields) | `loan`; moving the next EMI restarts undo history there |
+| DELETE | `/api/loans/:id`              | Bearer | — | 204; its paid expenses stay |
+| POST   | `/api/loans/:id/pay`          | Bearer | `{ amount, paidOn, note? }` | 201 `{ loan, expense }`; 409 if repaid or already paid |
+| POST   | `/api/loans/:id/undo`         | Bearer | — | `{ loan, removedExpense }`; 409 if nothing to undo |
 | GET    | `/api/admin/users`            | Admin | query: `page, pageSize, search, role` | `{ items, total, page, pageSize }` |
 | GET    | `/api/admin/users/:id`        | Admin | —                 | `user`            |
 | PATCH  | `/api/admin/users/:id/role`   | Admin | `{ role }`        | `user`            |
@@ -134,6 +140,13 @@ a conditional update (only if it still points at that bill), so a bill is never 
 expense in the same transaction, linked by `expenses.subscription_id` + `due_date` (unique). `billing_day` keeps the
 anchor (31st → 28 Feb → 31 Mar, see `billing.ts`). Undo steps back one bill but never before `start_date`, which
 editing the date or interval resets. Nothing runs on a timer: what's due is worked out when you look.
+
+**Loans** (`modules/loans/`): fixed-rate loans repaid in monthly EMIs. Only the terms are stored (principal, rate,
+tenure, EMI, first EMI date); the schedule, outstanding balance and interest are calculated on read by
+`amortization.ts` (in paise, interest rounded monthly, the last EMI clears what's left; the frontend has a copy for the
+schedule and form preview). `next_due_date` works like a subscription's: EMIs before it are paid, those before
+`start_date` outside the app ("EMIs already paid" when it was added). Pay/undo use the same conditional update +
+transaction, linked by `expenses.loan_id` + `due_date` (unique). A loan is repaid once the pointer passes the last EMI.
 
 **Admin access:** `requireRole(users, 'admin')` checks the role in the database on every request, so
 changes apply immediately. Admins can't demote or delete themselves, and there's always ≥ 1 admin.

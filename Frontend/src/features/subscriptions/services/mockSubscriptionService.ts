@@ -3,7 +3,7 @@ import { expenseService } from '@/features/expenses';
 import { HttpError } from '@/services/http/httpClient';
 import { tokenStorage } from '@/services/storage/tokenStorage';
 import type { Subscription, SubscriptionInput } from '../types/subscription.types';
-import { shiftBillingDate } from '../utils/billing';
+import { shiftBillingDate } from '@/shared/utils/dueDates';
 import type { SubscriptionService } from './subscriptionService.types';
 
 /**

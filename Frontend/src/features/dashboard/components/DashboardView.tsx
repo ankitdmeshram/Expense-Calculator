@@ -26,13 +26,13 @@ import {
   type ConditionSet,
   type ExpenseFilters,
 } from '@/features/expenses';
-import { UpcomingBillsCard } from '@/features/subscriptions';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { formatCurrency } from '@/shared/utils/formatCurrency';
 import { formatDate } from '@/shared/utils/formatDate';
 import { CUSTOM_PERIOD_ID, PeriodSelect } from '@/shared/components/PeriodSelect';
 import { daysInclusive } from '@/shared/utils/dateRange';
 import { resolvePeriod } from '../constants/periods';
+import { UpcomingPaymentsCard } from './UpcomingPaymentsCard';
 import { useSpendingSummary } from '../hooks/useSpendingSummary';
 import { formatPercent } from '../utils/labels';
 import { CategoryBreakdownChart } from './CategoryBreakdownChart';
@@ -52,10 +52,11 @@ interface DashboardViewProps {
   /** Where "View all" / "Add expense" go (routes belong to the app, not this feature). */
   expensesPath: string;
   subscriptionsPath: string;
+  loansPath: string;
 }
 
 /** Spending overview for a chosen period: headline numbers, charts and the latest expenses. */
-export function DashboardView({ expensesPath, subscriptionsPath }: DashboardViewProps) {
+export function DashboardView({ expensesPath, subscriptionsPath, loansPath }: DashboardViewProps) {
   // The period lives in the URL (?period=last-month, or ?period=custom&from=…&to=…),
   // so it survives reloads and can be shared.
   const [searchParams, setSearchParams] = useSearchParams();
@@ -263,8 +264,8 @@ export function DashboardView({ expensesPath, subscriptionsPath }: DashboardView
         </Grid>
 
         <Grid size={{ xs: 12, md: 6, lg: 4 }}>
-          {/* Paying a bill adds an expense, so everything here reloads. */}
-          <UpcomingBillsCard subscriptionsPath={subscriptionsPath} onChanged={reload} />
+          {/* Paying a bill or an EMI adds an expense, so everything here reloads. */}
+          <UpcomingPaymentsCard subscriptionsPath={subscriptionsPath} loansPath={loansPath} onChanged={reload} />
         </Grid>
         <Grid size={{ xs: 12, md: 6, lg: 4 }}>
           <ChartCard

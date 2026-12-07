@@ -26,8 +26,9 @@ src/
 │   │   └── index.ts      # PUBLIC API — the only file others may import
 │   ├── auth/             # login/register, session, route guards (+ schemas/, context/)
 │   ├── admin/            # admin-only user management (UsersManager, adminService)
-│   ├── dashboard/        # DashboardView: stat cards + ECharts charts, analyticsService. Cards, bars, categories link to the filtered Expenses list; recent rows open the edit dialog
-│   ├── subscriptions/    # SubscriptionsView, UpcomingBillsCard (dashboard), useBillActions (pay/skip/undo + Undo snackbar), subscriptionService
+│   ├── dashboard/        # DashboardView: stat cards + ECharts charts, analyticsService. Cards, bars, categories link to the filtered Expenses list; recent rows open the edit dialog; UpcomingPaymentsCard merges subscription bills and loan EMIs
+│   ├── subscriptions/    # SubscriptionsView, useBillActions (pay/skip/undo + Undo snackbar), subscriptionService
+│   ├── loans/            # LoansView, LoanFormDialog (live EMI + preview), LoanScheduleDialog, useEmiActions, amortization (copy of the backend's)
 │   ├── categories/       # CategoriesView, CategoryFormDialog, CategoryChip/Avatar/Icon, categoryService (HTTP + mock)
 │   ├── expenses/         # ExpensesView (category + period filters, kept in the URL: ?category=&from=&to=; build links with expenseFiltersSearch), ExpenseFormDialog (add/edit), DeleteExpenseDialog, expenseService
 │   └── dashboard/        # same shape
@@ -35,9 +36,9 @@ src/
 │   ├── http/             # httpClient: fetch wrapper, adds Bearer token, HttpError
 │   └── storage/          # tokenStorage (localStorage)
 └── shared/               # Reusable, domain-agnostic building blocks
-    ├── components/       # PageHeader, EChart (the only ECharts wrapper), PeriodSelect (preset periods + custom range dialog), …
+    ├── components/       # PageHeader, SummaryCard, EChart (the only ECharts wrapper), PeriodSelect (preset periods + custom range dialog), …
     ├── hooks/
-    ├── utils/            # formatCurrency, dateRange (calendar-date helpers), …
+    ├── utils/            # formatCurrency, dateRange (calendar-date helpers), dueDates (monthly schedules, "in 3 days"), …
     ├── constants/
     └── types/            # ID, ISODateString, Paginated<T>
 ```

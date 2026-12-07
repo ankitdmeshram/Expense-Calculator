@@ -21,3 +21,8 @@ export function formatCompactCurrency(amount: number, currency = DEFAULT_CURRENC
     maximumFractionDigits: 1,
   }).format(amount);
 }
+
+/** Rounded to whole units, for tight spaces: "₹11,836". */
+export function formatWholeCurrency(amount: number, currency = DEFAULT_CURRENCY, locale = DEFAULT_LOCALE): string {
+  return new Intl.NumberFormat(locale, { style: 'currency', currency, maximumFractionDigits: 0 }).format(amount);
+}

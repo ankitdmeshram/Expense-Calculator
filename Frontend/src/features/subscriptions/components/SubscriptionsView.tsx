@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from 'react';
 import Alert from '@mui/material/Alert';
-import Avatar from '@mui/material/Avatar';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
@@ -20,6 +19,7 @@ import EventRepeatOutlined from '@mui/icons-material/EventRepeatOutlined';
 import NotificationsNoneOutlined from '@mui/icons-material/NotificationsNoneOutlined';
 import { CategoryAvatar, useCategories } from '@/features/categories';
 import { PageHeader } from '@/shared/components/PageHeader';
+import { SummaryCard } from '@/shared/components/SummaryCard';
 import { todayISO } from '@/shared/utils/dates';
 import { formatCurrency } from '@/shared/utils/formatCurrency';
 import { formatDate } from '@/shared/utils/formatDate';
@@ -28,60 +28,11 @@ import { useBillActions } from '../hooks/useBillActions';
 import { useSubscriptions } from '../hooks/useSubscriptions';
 import { subscriptionService } from '../services/subscriptionService';
 import type { Subscription } from '../types/subscription.types';
-import { dueInfo, intervalLabel, perInterval, relativeDue } from '../utils/billing';
+import { dueInfo, relativeDue } from '@/shared/utils/dueDates';
+import { intervalLabel, perInterval } from '../utils/billing';
 import { DeleteSubscriptionDialog } from './DeleteSubscriptionDialog';
 import { SubscriptionFormDialog } from './SubscriptionFormDialog';
 import { SubscriptionMenu } from './SubscriptionMenu';
-
-/** A headline number at the top of the page, with an icon like the dashboard's cards. */
-function Summary({
-  label,
-  value,
-  footer,
-  icon,
-  tone,
-}: {
-  label: string;
-  value: ReactNode;
-  footer?: ReactNode;
-  icon: ReactNode;
-  tone?: 'error';
-}) {
-  return (
-    <Card sx={{ p: { xs: 2, sm: 2.5 }, height: '100%' }}>
-      <Stack direction="row" spacing={1.5} sx={{ alignItems: 'flex-start', justifyContent: 'space-between' }}>
-        <Box sx={{ minWidth: 0 }}>
-          <Typography variant="body2" color="text.secondary" noWrap>
-            {label}
-          </Typography>
-          <Typography
-            variant="h5"
-            component="p"
-            noWrap
-            color={tone === 'error' ? 'error.main' : undefined}
-            sx={{ fontWeight: 700, my: 0.5, fontSize: { xs: '1.15rem', sm: undefined } }}
-          >
-            {value}
-          </Typography>
-          <Typography variant="caption" color="text.secondary" component="div" noWrap>
-            {footer}
-          </Typography>
-        </Box>
-        <Avatar
-          sx={{
-            display: { xs: 'none', sm: 'flex' },
-            bgcolor: tone === 'error' ? 'error.main' : 'action.hover',
-            color: tone === 'error' ? 'error.contrastText' : 'primary.main',
-            width: 40,
-            height: 40,
-          }}
-        >
-          {icon}
-        </Avatar>
-      </Stack>
-    </Card>
-  );
-}
 
 const TONE_COLOR = { overdue: 'error.main', soon: 'warning.main', later: 'text.secondary' } as const;
 
@@ -95,7 +46,7 @@ const ROW_GRID = {
   columnGap: 2,
   rowGap: 1,
   px: 2,
-  gridTemplateColumns: { xs: 'minmax(0, 1fr) auto', md: 'minmax(0, 2.2fr) minmax(0, 1.3fr) minmax(0, 1fr) 172px' },
+  gridTemplateColumns: { xs: 'minmax(0, 1fr) auto', md: 'minmax(0, 2fr) minmax(0, 1.2fr) 160px 136px' },
   gridTemplateAreas: { xs: '"name amount" "due actions"', md: '"name due amount actions"' },
 } as const;
 
@@ -308,7 +259,7 @@ export function SubscriptionsView() {
         <Stack spacing={{ xs: 2, sm: 2.5 }}>
           <Grid container spacing={{ xs: 1.5, sm: 2.5 }}>
             <Grid size={{ xs: 6, md: 4 }}>
-              <Summary
+              <SummaryCard
                 label="Per month"
                 icon={<CalendarMonthOutlined />}
                 value={data ? formatCurrency(perMonth) : <Skeleton width={120} />}
@@ -316,7 +267,7 @@ export function SubscriptionsView() {
               />
             </Grid>
             <Grid size={{ xs: 6, md: 4 }}>
-              <Summary
+              <SummaryCard
                 label="Per year"
                 icon={<EventRepeatOutlined />}
                 value={data ? formatCurrency(perMonth * 12) : <Skeleton width={120} />}
@@ -325,7 +276,7 @@ export function SubscriptionsView() {
             </Grid>
             <Grid size={{ xs: 12, md: 4 }}>
               {overdue.length ? (
-                <Summary
+                <SummaryCard
                   label="Overdue"
                   tone="error"
                   icon={<ErrorOutline />}
@@ -333,7 +284,7 @@ export function SubscriptionsView() {
                   footer={overdue.map((s) => s.name).join(', ')}
                 />
               ) : (
-                <Summary
+                <SummaryCard
                   label="Next bill"
                   icon={<NotificationsNoneOutlined />}
                   value={data ? (next?.name ?? '—') : <Skeleton width={120} />}

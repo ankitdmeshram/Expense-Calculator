@@ -28,6 +28,7 @@ export const CATEGORY_ICONS = [
   'tools',
   'bill',
   'subscription',
+  'loan',
   'category',
 ] as const;
 export type CategoryIcon = (typeof CATEGORY_ICONS)[number];

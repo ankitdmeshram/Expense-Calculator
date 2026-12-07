@@ -6,6 +6,7 @@ import { createAuthRouter } from '../modules/auth/auth.routes.js';
 import { createCategoryRouter } from '../modules/categories/category.routes.js';
 import { createExpenseRouter } from '../modules/expenses/expense.routes.js';
 import { createHealthRouter } from '../modules/health/health.routes.js';
+import { createLoanRouter } from '../modules/loans/loan.routes.js';
 import { createSubscriptionRouter } from '../modules/subscriptions/subscription.routes.js';
 
 /** Mounts every module's router under /api. Add new modules here. */
@@ -18,6 +19,7 @@ export function createApiRouter(c: Container): Router {
   api.use('/categories', createCategoryRouter(c.categoryController, c.requireAuth));
   api.use('/analytics', createAnalyticsRouter(c.analyticsController, c.requireAuth));
   api.use('/subscriptions', createSubscriptionRouter(c.subscriptionController, c.requireAuth));
+  api.use('/loans', createLoanRouter(c.loanController, c.requireAuth));
   api.use('/admin', createAdminRouter(c.adminController, c.requireAuth, c.requireAdmin));
 
   return api;

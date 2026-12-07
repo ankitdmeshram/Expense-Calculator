@@ -14,6 +14,9 @@ import { ExpenseController } from './modules/expenses/expense.controller.js';
 import { KnexExpenseRepository } from './modules/expenses/expense.repository.js';
 import { ExpenseService } from './modules/expenses/expense.service.js';
 import { AuthService } from './modules/auth/auth.service.js';
+import { LoanController } from './modules/loans/loan.controller.js';
+import { KnexLoanRepository } from './modules/loans/loan.repository.js';
+import { LoanService } from './modules/loans/loan.service.js';
 import { SubscriptionController } from './modules/subscriptions/subscription.controller.js';
 import { KnexSubscriptionRepository } from './modules/subscriptions/subscription.repository.js';
 import { SubscriptionService } from './modules/subscriptions/subscription.service.js';
@@ -38,6 +41,7 @@ export function createContainer() {
   const categoryRepository = new KnexCategoryRepository(db);
   const analyticsRepository = new KnexAnalyticsRepository(db);
   const subscriptionRepository = new KnexSubscriptionRepository(db);
+  const loanRepository = new KnexLoanRepository(db);
 
   // Services
   const authService = new AuthService(userRepository, passwordService, tokenService);
@@ -46,6 +50,7 @@ export function createContainer() {
   const categoryService = new CategoryService(categoryRepository);
   const analyticsService = new AnalyticsService(analyticsRepository);
   const subscriptionService = new SubscriptionService(subscriptionRepository, categoryRepository, expenseRepository);
+  const loanService = new LoanService(loanRepository, categoryRepository, expenseRepository);
 
   // HTTP
   const requireAuth = authenticate(tokenService);
@@ -56,6 +61,7 @@ export function createContainer() {
   const categoryController = new CategoryController(categoryService);
   const analyticsController = new AnalyticsController(analyticsService);
   const subscriptionController = new SubscriptionController(subscriptionService);
+  const loanController = new LoanController(loanService);
 
   return {
     db,
@@ -67,6 +73,7 @@ export function createContainer() {
     categoryController,
     analyticsController,
     subscriptionController,
+    loanController,
   };
 }
 

@@ -1,4 +1,5 @@
 import type { SvgIconComponent } from '@mui/icons-material';
+import AccountBalanceOutlined from '@mui/icons-material/AccountBalanceOutlined';
 import BoltOutlined from '@mui/icons-material/BoltOutlined';
 import BuildOutlined from '@mui/icons-material/BuildOutlined';
 import CardGiftcardOutlined from '@mui/icons-material/CardGiftcardOutlined';
@@ -57,6 +58,7 @@ export const CATEGORY_ICONS = {
   tools: { label: 'Repairs', icon: BuildOutlined },
   bill: { label: 'Bills', icon: ReceiptOutlined },
   subscription: { label: 'Subscriptions', icon: SubscriptionsOutlined },
+  loan: { label: 'Loan', icon: AccountBalanceOutlined },
   category: { label: 'General', icon: CategoryOutlined },
 } as const satisfies Record<string, { label: string; icon: SvgIconComponent }>;
 

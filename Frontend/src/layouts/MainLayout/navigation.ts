@@ -1,3 +1,4 @@
+import AccountBalanceOutlined from '@mui/icons-material/AccountBalanceOutlined';
 import AutorenewOutlined from '@mui/icons-material/AutorenewOutlined';
 import DashboardOutlined from '@mui/icons-material/DashboardOutlined';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
@@ -12,6 +13,7 @@ export const appNav: NavSection[] = [
       { label: 'Dashboard', path: paths.dashboard, icon: DashboardOutlined },
       { label: 'Expenses', path: paths.expenses, icon: ReceiptLongOutlined },
       { label: 'Subscriptions', path: paths.subscriptions, icon: AutorenewOutlined },
+      { label: 'Loans & EMIs', path: paths.loans, icon: AccountBalanceOutlined },
       { label: 'Categories', path: paths.categories, icon: LabelOutlined },
     ],
   },

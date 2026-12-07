@@ -22,6 +22,8 @@ const DEFAULTS: CategoryRef[] = [
   { id: 'entertainment', name: 'Entertainment', icon: 'movie', color: '#8e24aa' },
   // Backend/src/db/migrations/20261209000000_create_subscriptions.ts
   { id: 'subscriptions', name: 'Subscriptions', icon: 'subscription', color: '#00897b' },
+  // Backend/src/db/migrations/20261210000000_create_loans.ts
+  { id: 'loan-emi', name: 'Loan EMI', icon: 'loan', color: '#3949ab' },
   { id: MOCK_FALLBACK_CATEGORY_ID, name: 'Other', icon: 'category', color: '#757575' },
 ];
 

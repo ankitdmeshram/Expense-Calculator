@@ -4,6 +4,6 @@
  * never from its internal files.
  */
 export { SubscriptionsView } from './components/SubscriptionsView';
-export { UpcomingBillsCard } from './components/UpcomingBillsCard';
+export { useBillActions } from './hooks/useBillActions';
 export { useSubscriptions } from './hooks/useSubscriptions';
 export type { Subscription, SubscriptionStatus } from './types/subscription.types';

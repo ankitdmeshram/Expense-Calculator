@@ -4,6 +4,7 @@ export const paths = {
   expenses: '/expenses',
   categories: '/categories',
   subscriptions: '/subscriptions',
+  loans: '/loans',
   login: '/login',
   register: '/register',
   admin: '/admin',
