@@ -70,8 +70,8 @@ export function CategoryBreakdownChart({ summary, height, categoryLink }: Catego
   const restAmount = rest.reduce((sum, c) => sum + c.amount, 0);
 
   return (
-    // Laid out by the card's own width, not the screen's: on desktop the card is narrow (5 of 12 columns), so the
-    // list goes under the donut there and beside it only when the card has room for names and amounts.
+    // Laid out by the card's own width, not the screen's: the list sits beside the donut whenever the card has room
+    // (every desktop width), and under it only in a narrow card (phones).
     <Box sx={{ containerType: 'inline-size' }}>
       <Box
         sx={{
@@ -79,7 +79,7 @@ export function CategoryBreakdownChart({ summary, height, categoryLink }: Catego
           gap: 2,
           alignItems: 'center',
           gridTemplateColumns: 'minmax(0, 1fr)',
-          '@container (min-width: 560px)': { gridTemplateColumns: 'minmax(0, 5fr) minmax(0, 7fr)' },
+          '@container (min-width: 380px)': { gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 3fr)' },
         }}
       >
         <EChart
@@ -96,33 +96,43 @@ export function CategoryBreakdownChart({ summary, height, categoryLink }: Catego
         />
         <Stack spacing={0.5} sx={{ minWidth: 0 }}>
           {listed.map((c) => {
+            // Name on its own line (full width, so it rarely truncates); bar, amount and share under it.
             const row = (
-              <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+              <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center' }}>
                 <CategoryAvatar category={c.category} size={32} />
                 <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <Stack direction="row" sx={{ justifyContent: 'space-between', gap: 1 }}>
-                    <Typography variant="body2" noWrap sx={{ fontWeight: 500 }}>
-                      {c.category.name}
-                    </Typography>
-                    <Typography variant="body2" sx={{ fontWeight: 600, whiteSpace: 'nowrap' }}>
+                  <Typography variant="body2" noWrap sx={{ fontWeight: 500, lineHeight: 1.4 }}>
+                    {c.category.name}
+                  </Typography>
+                  <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                    <Box
+                      sx={{
+                        flex: 1,
+                        minWidth: 24,
+                        height: 4,
+                        borderRadius: 2,
+                        bgcolor: 'action.hover',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      <Box sx={{ width: `${c.share * 100}%`, height: '100%', bgcolor: c.category.color }} />
+                    </Box>
+                    <Typography variant="caption" sx={{ fontWeight: 600, whiteSpace: 'nowrap' }}>
                       {formatCurrency(c.amount)}
                     </Typography>
+                    <Typography
+                      variant="caption"
+                      color="text.secondary"
+                      sx={{ width: 32, flexShrink: 0, textAlign: 'right' }}
+                    >
+                      {formatShare(c.share)}
+                    </Typography>
                   </Stack>
-                  <Box sx={{ mt: 0.5, height: 4, borderRadius: 2, bgcolor: 'action.hover', overflow: 'hidden' }}>
-                    <Box sx={{ width: `${c.share * 100}%`, height: '100%', bgcolor: c.category.color }} />
-                  </Box>
                 </Box>
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  sx={{ width: 36, flexShrink: 0, textAlign: 'right' }}
-                >
-                  {formatShare(c.share)}
-                </Typography>
               </Stack>
             );
             // Negative margin + equal padding: the hover background grows around the row, which stays aligned.
-            const rowBox = { display: 'block', mx: -1, px: 1, py: 0.75, borderRadius: 1, textAlign: 'left' } as const;
+            const rowBox = { display: 'block', mx: -1, px: 1, py: 0.625, borderRadius: 1, textAlign: 'left' } as const;
             return categoryLink ? (
               <ButtonBase
                 key={c.category.id}

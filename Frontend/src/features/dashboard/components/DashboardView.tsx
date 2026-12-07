@@ -220,7 +220,8 @@ export function DashboardView({ expensesPath, subscriptionsPath, loansPath }: Da
           />
         </Grid>
 
-        <Grid size={{ xs: 12, lg: 7 }}>
+        {/* Even split on desktop so "By category" has room for its list beside the donut; 7/5 once the screen is wide. */}
+        <Grid size={{ xs: 12, lg: 6, xl: 7 }}>
           <ChartCard
             title="Spending over time"
             subtitle={summary ? `Per ${summary.granularity} · tap a bar for its expenses` : undefined}
@@ -237,7 +238,7 @@ export function DashboardView({ expensesPath, subscriptionsPath, loansPath }: Da
             )}
           </ChartCard>
         </Grid>
-        <Grid size={{ xs: 12, lg: 5 }}>
+        <Grid size={{ xs: 12, lg: 6, xl: 5 }}>
           <ChartCard
             title="By category"
             height={chartHeight}
