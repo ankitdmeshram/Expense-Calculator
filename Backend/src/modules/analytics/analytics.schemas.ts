@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { categoryRefSchema } from '../categories/category.schemas.js';
+import { conditionsQueryShape } from '../expenses/expense.conditions.js';
 import { MAX_RANGE_DAYS } from './analytics.types.js';
 import { daysInclusive } from './dateRange.js';
 
@@ -7,6 +8,7 @@ export const summaryQuerySchema = z
   .object({
     from: z.iso.date('Use the format YYYY-MM-DD').meta({ example: '2026-12-01', description: 'First day, included' }),
     to: z.iso.date('Use the format YYYY-MM-DD').meta({ example: '2026-12-31', description: 'Last day, included' }),
+    ...conditionsQueryShape,
   })
   .refine(({ from, to }) => from <= to, { message: '“from” must be on or before “to”', path: ['to'] })
   .refine(({ from, to }) => daysInclusive(from, to) <= MAX_RANGE_DAYS, {

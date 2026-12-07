@@ -8,6 +8,7 @@ export class AnalyticsController {
   constructor(private readonly analytics: AnalyticsService) {}
 
   summary = async (req: Request, res: Response) => {
-    res.json(await this.analytics.summary(req.auth!.userId, parseOrThrow(summaryQuerySchema, req.query)));
+    const { from, to, where, match } = parseOrThrow(summaryQuerySchema, req.query);
+    res.json(await this.analytics.summary(req.auth!.userId, { from, to }, { conditions: where, match }));
   };
 }

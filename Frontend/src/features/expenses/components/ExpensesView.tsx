@@ -28,6 +28,9 @@ import { useExpenses } from '../hooks/useExpenses';
 import { expenseService } from '../services/expenseService';
 import type { Expense, ExpenseFilters } from '../types/expense.types';
 import { expenseFiltersSearch, readExpenseFilters, readPeriodHint } from '../utils/expenseFilters';
+import { ConditionsBar } from '../conditions/ConditionsBar';
+import { FilterButton } from '../conditions/FilterButton';
+import { NO_CONDITIONS, type ConditionSet } from '../conditions/conditions';
 import { DeleteExpenseDialog } from './DeleteExpenseDialog';
 import { ExpenseFormDialog } from './ExpenseFormDialog';
 import { ExpenseTable } from './ExpenseTable';
@@ -43,7 +46,7 @@ export function ExpensesView() {
   const [searchParams, setSearchParams] = useSearchParams();
   const filters = readExpenseFilters(searchParams);
   const { categoryId = '' } = filters;
-  const hasFilters = !!(filters.categoryId || filters.from || filters.to);
+  const hasFilters = !!(filters.categoryId || filters.from || filters.to || filters.conditions);
   const setFilters = (next: ExpenseFilters, periodHint?: string) =>
     setSearchParams(expenseFiltersSearch(next, periodHint), { replace: true });
 
@@ -54,9 +57,12 @@ export function ExpensesView() {
   // The picked preset rides along in the URL so "This week" keeps its name on a Monday, when it equals "Today".
   const periodId = range ? periodIdOf(range, today, readPeriodHint(searchParams)) : ALL_PERIOD_ID;
   const presetHint = periodId === ALL_PERIOD_ID || periodId === CUSTOM_PERIOD_ID ? undefined : periodId;
+  const setConditions = (next: ConditionSet) =>
+    setFilters({ ...filters, conditions: next.conditions.length ? next : undefined }, presetHint);
+  const notDates: ExpenseFilters = { categoryId: filters.categoryId, conditions: filters.conditions }; // all but dates
   const choosePreset = (id: string) => {
     const preset = PERIOD_PRESETS.find((p) => p.id === id);
-    setFilters({ categoryId: filters.categoryId, ...preset?.range(today) }, preset?.id); // ALL_PERIOD_ID: no dates
+    setFilters({ ...notDates, ...preset?.range(today) }, preset?.id); // ALL_PERIOD_ID: no dates
   };
 
   const [page, setPage] = useState(0); // MUI is 0-based, the API is 1-based
@@ -128,8 +134,13 @@ export function ExpensesView() {
             range={range}
             allLabel="All dates"
             onPresetChange={choosePreset}
-            onCustomChange={(next) => setFilters({ categoryId: filters.categoryId, ...next })}
+            onCustomChange={(next) => setFilters({ ...notDates, ...next })}
             sx={{ ...filterSx, minWidth: 240 }}
+          />
+          <FilterButton
+            value={filters.conditions ?? NO_CONDITIONS}
+            categories={categories}
+            onChange={setConditions}
           />
           {data && (
             <Typography variant="body2" color="text.secondary">
@@ -137,6 +148,11 @@ export function ExpensesView() {
             </Typography>
           )}
         </Stack>
+        {filters.conditions && (
+          <Box sx={{ px: 2, pb: 2, mt: -0.5 }}>
+            <ConditionsBar value={filters.conditions} categories={categories} onChange={setConditions} />
+          </Box>
+        )}
         <Divider />
         <LinearProgress sx={{ visibility: loading ? 'visible' : 'hidden' }} />
 

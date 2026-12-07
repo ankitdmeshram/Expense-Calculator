@@ -1,5 +1,6 @@
 import type { PageParams } from '../../shared/types/pagination.js';
 import type { CategoryRef } from '../categories/category.types.js';
+import type { Condition, ConditionMatch } from './expense.conditions.js';
 
 export interface ExpenseEntity {
   id: string;
@@ -30,6 +31,9 @@ export interface ListExpensesParams extends PageParams {
   /** Calendar dates 'YYYY-MM-DD', both included. */
   from?: string;
   to?: string;
+  /** Extra conditions (amount, title, …), see expense.conditions.ts. */
+  where?: Condition[];
+  match?: ConditionMatch;
 }
 
 export const toPublicExpense = ({ userId: _userId, ...expense }: ExpenseEntity): PublicExpense => expense;

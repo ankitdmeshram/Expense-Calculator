@@ -9,7 +9,7 @@ import ListItemText from '@mui/material/ListItemText';
 import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
 import { CategoryAvatar, useCategories } from '@/features/categories';
-import { ExpenseFormDialog, useExpenses, type Expense } from '@/features/expenses';
+import { ExpenseFormDialog, useExpenses, type ConditionSet, type Expense } from '@/features/expenses';
 import { formatCurrency } from '@/shared/utils/formatCurrency';
 import { formatDate } from '@/shared/utils/formatDate';
 import { ChartCard } from './ChartCard';
@@ -21,13 +21,16 @@ interface RecentExpensesProps {
   height: number;
   /** Bump it to reload the list (e.g. after an expense was added elsewhere on the page). */
   reloadToken?: number;
+  /** The dashboard's filter: only matching expenses are listed. */
+  conditions?: ConditionSet;
   /** After an expense was edited here, so the numbers and charts can reload. */
   onChanged?: () => void;
 }
 
 /** The latest few expenses (any date), with a link to the full list. Tap one to edit it. */
-export function RecentExpenses({ expensesPath, height, reloadToken = 0, onChanged }: RecentExpensesProps) {
-  const { data, error, refetch } = useExpenses(1, COUNT);
+export function RecentExpenses({ expensesPath, height, reloadToken = 0, conditions, onChanged }: RecentExpensesProps) {
+  const filtered = !!conditions?.conditions.length;
+  const { data, error, refetch } = useExpenses(1, COUNT, filtered ? { conditions } : {});
   const [seenToken, setSeenToken] = useState(reloadToken);
   if (seenToken !== reloadToken) {
     setSeenToken(reloadToken);
@@ -40,8 +43,9 @@ export function RecentExpenses({ expensesPath, height, reloadToken = 0, onChange
   return (
     <ChartCard
       title="Recent expenses"
+      subtitle={filtered ? 'Matching the filter' : undefined}
       height={height}
-      emptyText={error ?? (data?.items.length === 0 ? 'No expenses yet' : null)}
+      emptyText={error ?? (data?.items.length === 0 ? (filtered ? 'Nothing matches the filter' : 'No expenses yet') : null)}
       action={
         <Button component={RouterLink} to={expensesPath} size="small">
           View all

@@ -9,11 +9,11 @@ registry.registerPath({
   summary: 'Spending summary for a date range',
   description:
     'Totals, the previous period for comparison, spending by category, over time (zero-filled) and by weekday. ' +
-    'Only the signed-in user’s expenses.',
+    'Only the signed-in user’s expenses that match the conditions (`where`, `match`), the previous period included.',
   request: { query: summaryQuerySchema },
   responses: {
     200: jsonResponse('The summary', summarySchema),
     401: errorResponse('Missing, invalid or expired token'),
-    422: errorResponse('Invalid range'),
+    422: errorResponse('Invalid range or condition'),
   },
 });

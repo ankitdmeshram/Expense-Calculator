@@ -1,4 +1,4 @@
-import { expenseService, type Expense } from '@/features/expenses';
+import { expenseService, matchesConditions, type ConditionSet, type Expense } from '@/features/expenses';
 import { addDaysISO, daysInclusive, eachDayISO, eachMonthISO } from '@/shared/utils/dateRange';
 import type { DateRange, SpendingSummary, Totals } from '../types/summary.types';
 import type { AnalyticsService } from './analyticsService.types';
@@ -9,8 +9,9 @@ import type { AnalyticsService } from './analyticsService.types';
  */
 const MAX_DAILY_BUCKET_DAYS = 62;
 
-async function allExpenses(): Promise<Expense[]> {
-  return (await expenseService.list({ page: 1, pageSize: 100_000 })).items;
+async function allExpenses(conditions: ConditionSet): Promise<Expense[]> {
+  const { items } = await expenseService.list({ page: 1, pageSize: 100_000 });
+  return items.filter((e) => matchesConditions(e, conditions));
 }
 
 const sum = (items: Expense[]): Totals => ({
@@ -24,8 +25,8 @@ const inRange = (items: Expense[], { from, to }: DateRange) => items.filter((e) 
 const weekdayOf = (date: string) => ((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7) + 1;
 
 export const mockAnalyticsService: AnalyticsService = {
-  async summary(range) {
-    const all = await allExpenses();
+  async summary(range, conditions) {
+    const all = await allExpenses(conditions);
     const days = daysInclusive(range.from, range.to);
     const granularity = days <= MAX_DAILY_BUCKET_DAYS ? 'day' : 'month';
     const current = inRange(all, range);

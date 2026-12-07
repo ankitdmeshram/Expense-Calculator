@@ -1,4 +1,5 @@
 import type { CategoryRef } from '@/features/categories';
+import type { ConditionSet } from '../conditions/conditions';
 import type { ID, ISODateString } from '@/shared/types/common';
 
 export interface Expense {
@@ -27,6 +28,8 @@ export interface ExpenseFilters {
   categoryId?: ID;
   from?: ISODateString;
   to?: ISODateString;
+  /** Extra conditions (amount, title, …); omitted when there are none. */
+  conditions?: ConditionSet;
 }
 
 export interface ListExpensesParams extends ExpenseFilters {

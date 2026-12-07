@@ -60,6 +60,14 @@ src/
    Build `option` with `useMemo`, take colours from `useChartTheme()` (canvas can't read CSS vars),
    and escape user text in HTML tooltips.
 
+## Filters (conditions)
+
+The dashboard and the Expenses page share one filter: conditions like "Amount > ₹500" or "Title contains uber",
+combined with match all/any. It lives in the expenses feature (`features/expenses/conditions/`: model, URL format,
+`ConditionsBar` + `ConditionDialog`) and mirrors the backend's `where`/`match` parameters exactly. The URL holds it
+(`?where=amount.gt.500&where=title.contains.uber&match=any`), so dashboard links carry it to the list. To add a field
+or operator, change both `conditions.ts` here and `expense.conditions.ts` in the backend.
+
 ## Adding things
 
 - **New page:** create `pages/XPage/{XPage.tsx,index.ts}`, add a path in `paths.ts`,

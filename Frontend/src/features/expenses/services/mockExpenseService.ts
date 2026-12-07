@@ -1,6 +1,7 @@
 import { MOCK_FALLBACK_CATEGORY_ID, mockCategoryStore, type CategoryRef } from '@/features/categories';
 import { HttpError } from '@/services/http/httpClient';
 import { tokenStorage } from '@/services/storage/tokenStorage';
+import { matchesConditions } from '../conditions/conditions';
 import type { Expense, ExpenseInput } from '../types/expense.types';
 import type { ExpenseService } from './expenseService.types';
 
@@ -54,15 +55,17 @@ const toStored = (input: ExpenseInput) => ({
 });
 
 export const mockExpenseService: ExpenseService = {
-  async list({ page, pageSize, categoryId, from, to }) {
+  async list({ page, pageSize, categoryId, from, to, conditions }) {
     await delay();
     const categories = mockCategoryStore.all();
     const all = read()
       .filter((e) => !categoryId || categoryIdOf(e) === categoryId)
       .filter((e) => (!from || e.date >= from) && (!to || e.date <= to))
-      .sort(byNewest);
+      .sort(byNewest)
+      .map((e) => toExpense(e, categories))
+      .filter((e) => !conditions || matchesConditions(e, conditions));
     return {
-      items: all.slice((page - 1) * pageSize, page * pageSize).map((e) => toExpense(e, categories)),
+      items: all.slice((page - 1) * pageSize, page * pageSize),
       total: all.length,
       page,
       pageSize,

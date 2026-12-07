@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { paginationQuerySchema } from '../../shared/validation/pagination.js';
+import { conditionsQueryShape } from './expense.conditions.js';
 import { CATEGORY_ID_PATTERN, categoryIdSchema, categoryRefSchema } from '../categories/category.schemas.js';
 
 const hasAtMostTwoDecimals = (n: number) => Math.abs(Math.round(n * 100) - n * 100) < 1e-6;
@@ -38,6 +39,7 @@ export const listExpensesQuerySchema = paginationQuerySchema
     categoryId: categoryIdSchema.optional(),
     from: z.iso.date('Use the format YYYY-MM-DD').optional().meta({ description: 'Only expenses on or after this date' }),
     to: z.iso.date('Use the format YYYY-MM-DD').optional().meta({ description: 'Only expenses on or before this date' }),
+    ...conditionsQueryShape,
   })
   .refine(({ from, to }) => !from || !to || from <= to, { message: '“from” must be on or before “to”', path: ['to'] });
 

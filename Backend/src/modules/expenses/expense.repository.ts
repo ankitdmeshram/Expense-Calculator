@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import type { Db } from '../../db/knex.js';
 import type { Paginated } from '../../shared/types/pagination.js';
+import { applyConditions } from './expense.conditions.js';
 import type { ExpenseRow } from './expense.table.js';
 import type { ExpenseData, ExpenseEntity, ListExpensesParams } from './expense.types.js';
 
@@ -51,10 +52,15 @@ const toEntity = (row: ExpenseWithCategoryRow): ExpenseEntity => ({
 type ListFilters = Omit<ListExpensesParams, 'page' | 'pageSize'>;
 
 /** The list filters, for the page query (`prefix` 'e.') and the count query (no alias). */
-function applyFilters(q: Knex.QueryBuilder, { categoryId, from, to }: ListFilters, prefix: string) {
+function applyFilters(
+  q: Knex.QueryBuilder,
+  { categoryId, from, to, where = [], match = 'all' }: ListFilters,
+  prefix: string,
+) {
   if (categoryId) q.where(`${prefix}category_id`, categoryId);
   if (from) q.where(`${prefix}expense_date`, '>=', from);
   if (to) q.where(`${prefix}expense_date`, '<=', to);
+  applyConditions(q, { conditions: where, match }, prefix);
 }
 
 export class KnexExpenseRepository implements ExpenseRepository {

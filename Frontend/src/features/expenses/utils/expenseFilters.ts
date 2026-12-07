@@ -1,8 +1,9 @@
 import { rangeError } from '@/shared/components/PeriodSelect';
+import { readConditionSet, writeConditionSet } from '../conditions/conditions';
 import type { ExpenseFilters } from '../types/expense.types';
 
 /**
- * The Expenses page keeps its filters in the URL — `?category=food&from=2026-12-01&to=2026-12-07` —
+ * The Expenses page keeps its filters in the URL — `?category=food&from=2026-12-01&to=2026-12-07&where=amount.gt.500` —
  * so other screens (the dashboard) can link to a filtered list, and reload/back keep it.
  */
 const PARAM = { categoryId: 'category', from: 'from', to: 'to' } as const;
@@ -23,9 +24,11 @@ const CATEGORY_ID = /^[a-z0-9-]{1,36}$/;
 export function readExpenseFilters(params: URLSearchParams): ExpenseFilters {
   const categoryId = params.get(PARAM.categoryId);
   const range = { from: params.get(PARAM.from) ?? '', to: params.get(PARAM.to) ?? '' };
+  const conditions = readConditionSet(params);
   return {
     categoryId: categoryId && CATEGORY_ID.test(categoryId) ? categoryId : undefined,
     ...(rangeError(range) ? {} : range),
+    ...(conditions.conditions.length ? { conditions } : {}),
   };
 }
 
@@ -37,6 +40,7 @@ export function expenseFiltersSearch(filters: ExpenseFilters, periodHint?: strin
     if (value) params.set(PARAM[key], value);
   }
   if (periodHint && filters.from && filters.to) params.set(PERIOD_HINT, periodHint);
+  if (filters.conditions) writeConditionSet(params, filters.conditions);
   const search = params.toString();
   return search ? `?${search}` : '';
 }

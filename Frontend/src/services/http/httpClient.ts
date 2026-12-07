@@ -13,18 +13,21 @@ export class HttpError extends Error {
   }
 }
 
-type QueryValue = string | number | boolean | null | undefined;
+type QueryScalar = string | number | boolean | null | undefined;
+type QueryValue = QueryScalar | readonly QueryScalar[];
 
 type RequestOptions = Omit<RequestInit, 'body'> & {
   body?: unknown;
-  /** Appended as ?key=value. null/undefined/'' values are skipped. */
+  /** Appended as ?key=value (an array repeats the key). null/undefined/'' values are skipped. */
   query?: Record<string, QueryValue>;
 };
 
 function buildUrl(path: string, query?: Record<string, QueryValue>): string {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null && value !== '') params.set(key, String(value));
+    for (const item of Array.isArray(value) ? value : [value]) {
+      if (item !== undefined && item !== null && item !== '') params.append(key, String(item));
+    }
   }
   const qs = params.toString();
   return `${env.apiBaseUrl}${path}${qs ? `?${qs}` : ''}`;

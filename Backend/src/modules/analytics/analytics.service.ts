@@ -1,3 +1,4 @@
+import type { ConditionSet } from '../expenses/expense.conditions.js';
 import type { AnalyticsRepository } from './analytics.repository.js';
 import {
   MAX_DAILY_BUCKET_DAYS,
@@ -15,18 +16,20 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 export class AnalyticsService {
   constructor(private readonly analytics: AnalyticsRepository) {}
 
-  async summary(userId: string, range: DateRange): Promise<Summary> {
+  /** `filter` applies to everything, the previous period included, so the comparison is like for like. */
+  async summary(userId: string, { from, to }: DateRange, filter: ConditionSet): Promise<Summary> {
+    const range = { from, to };
     const days = daysInclusive(range.from, range.to);
     const granularity: Granularity = days <= MAX_DAILY_BUCKET_DAYS ? 'day' : 'month';
     const previousRange = { from: addDays(range.from, -days), to: addDays(range.from, -1) };
 
     const [total, previous, byCategory, previousByCategory, overTime, byWeekday] = await Promise.all([
-      this.analytics.totals(userId, range),
-      this.analytics.totals(userId, previousRange),
-      this.analytics.byCategory(userId, range),
-      this.analytics.byCategory(userId, previousRange),
-      this.analytics.overTime(userId, range, granularity),
-      this.analytics.byWeekday(userId, range),
+      this.analytics.totals(userId, range, filter),
+      this.analytics.totals(userId, previousRange, filter),
+      this.analytics.byCategory(userId, range, filter),
+      this.analytics.byCategory(userId, previousRange, filter),
+      this.analytics.overTime(userId, range, filter, granularity),
+      this.analytics.byWeekday(userId, range, filter),
     ]);
 
     const previousAmounts = new Map(previousByCategory.map((c) => [c.category.id, c.amount]));

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Grid from '@mui/material/Grid';
 import LinearProgress from '@mui/material/LinearProgress';
@@ -15,7 +16,16 @@ import CalendarTodayOutlined from '@mui/icons-material/CalendarTodayOutlined';
 import EmojiEventsOutlined from '@mui/icons-material/EmojiEventsOutlined';
 import ReceiptLongOutlined from '@mui/icons-material/ReceiptLongOutlined';
 import { useCategories } from '@/features/categories';
-import { ExpenseFormDialog, expenseFiltersSearch, type ExpenseFilters } from '@/features/expenses';
+import {
+  ConditionsBar,
+  ExpenseFormDialog,
+  FilterButton,
+  expenseFiltersSearch,
+  readConditionSet,
+  writeConditionSet,
+  type ConditionSet,
+  type ExpenseFilters,
+} from '@/features/expenses';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { formatCurrency } from '@/shared/utils/formatCurrency';
 import { formatDate } from '@/shared/utils/formatDate';
@@ -50,8 +60,16 @@ export function DashboardView({ expensesPath }: DashboardViewProps) {
   const [today] = useState(() => new Date());
   const period = resolvePeriod(searchParams, today);
   const { range } = period;
+  // The global filter (?where=amount.gt.500&match=any): applies to every number, chart and list here.
+  const conditions = readConditionSet(searchParams);
+  const filtered = conditions.conditions.length > 0;
+  /** Replaces the period params, keeping the filter. */
+  const setPeriodParams = (next: Record<string, string>) =>
+    setSearchParams(writeConditionSet(new URLSearchParams(next), conditions), { replace: true });
+  const setConditions = (next: ConditionSet) =>
+    setSearchParams(writeConditionSet(new URLSearchParams(searchParams), next), { replace: true });
 
-  const { data: summary, error, loading, refetch } = useSpendingSummary(range);
+  const { data: summary, error, loading, refetch } = useSpendingSummary(range, conditions);
   const isPhone = useMediaQuery(useTheme().breakpoints.down('sm'));
   const chartHeight = isPhone ? CHART_HEIGHT.phone : CHART_HEIGHT.desktop;
   const donutHeight = isPhone ? DONUT_HEIGHT.phone : DONUT_HEIGHT.desktop;
@@ -61,7 +79,8 @@ export function DashboardView({ expensesPath }: DashboardViewProps) {
 
   // Everything on the dashboard opens the expenses behind it: the period, a bar's day/month, a category.
   const navigate = useNavigate();
-  const expensesLink = (filters: ExpenseFilters = {}) => expensesPath + expenseFiltersSearch({ ...range, ...filters });
+  const expensesLink = (filters: ExpenseFilters = {}) =>
+    expensesPath + expenseFiltersSearch({ ...range, ...(filtered && { conditions }), ...filters });
   const categoryLink = (categoryId: string) => expensesLink({ categoryId });
   const seeExpenses = 'See these expenses';
 
@@ -80,10 +99,11 @@ export function DashboardView({ expensesPath }: DashboardViewProps) {
       <PeriodSelect
         periodId={period.id}
         range={range}
-        onPresetChange={(id) => setSearchParams({ period: id }, { replace: true })}
-        onCustomChange={({ from, to }) => setSearchParams({ period: CUSTOM_PERIOD_ID, from, to }, { replace: true })}
-        sx={{ minWidth: { sm: 220 }, flex: { xs: 1, sm: 'none' } }}
+        onPresetChange={(id) => setPeriodParams({ period: id })}
+        onCustomChange={({ from, to }) => setPeriodParams({ period: CUSTOM_PERIOD_ID, from, to })}
+        sx={{ minWidth: { sm: 200 }, flex: { xs: 1, sm: 'none' } }}
       />
+      <FilterButton value={conditions} onChange={setConditions} categories={categories} compactOnPhone />
       <Button variant="contained" startIcon={<AddIcon />} onClick={() => setAdding(true)} sx={{ flexShrink: 0 }}>
         Add expense
       </Button>
@@ -97,6 +117,12 @@ export function DashboardView({ expensesPath }: DashboardViewProps) {
         subtitle={`${formatDate(range.from)} – ${formatDate(range.to)} · ${daysInclusive(range.from, range.to)} days`}
         actions={headerActions}
       />
+      {filtered && (
+        // Active filters, right under the header (added with the Filter button up there).
+        <Box sx={{ mt: { xs: -0.5, sm: -1 }, mb: 1.5 }}>
+          <ConditionsBar value={conditions} onChange={setConditions} categories={categories} />
+        </Box>
+      )}
       <LinearProgress sx={{ height: 3, mb: { xs: 1.5, sm: 2 }, visibility: loading && !first ? 'visible' : 'hidden' }} />
 
       {error && (
@@ -118,12 +144,22 @@ export function DashboardView({ expensesPath }: DashboardViewProps) {
           severity="info"
           sx={{ mb: 2 }}
           action={
-            <Button color="inherit" size="small" onClick={() => setAdding(true)}>
-              Add expense
-            </Button>
+            filtered ? (
+              <Button color="inherit" size="small" onClick={() => setConditions({ conditions: [], match: 'all' })}>
+                Clear filter
+              </Button>
+            ) : (
+              <Button color="inherit" size="small" onClick={() => setAdding(true)}>
+                Add expense
+              </Button>
+            )
           }
         >
-          {isPhone ? 'No expenses in this period.' : 'No expenses in this period. Pick another period above, or add one.'}
+          {filtered
+            ? 'No expenses in this period match the filter.'
+            : isPhone
+              ? 'No expenses in this period.'
+              : 'No expenses in this period. Pick another period above, or add one.'}
         </Alert>
       )}
 
@@ -240,6 +276,7 @@ export function DashboardView({ expensesPath }: DashboardViewProps) {
             expensesPath={expensesPath}
             height={chartHeight}
             reloadToken={reloadToken}
+            conditions={conditions}
             onChanged={refetch}
           />
         </Grid>

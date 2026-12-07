@@ -96,7 +96,7 @@ src/
 | GET    | `/api/auth/me`       | Bearer | —                           | `user`            |
 | POST   | `/api/auth/logout`   | Bearer | —                           | 204               |
 
-| GET    | `/api/expenses`      | Bearer | query: `page, pageSize, categoryId, from, to` (dates included) | `{ items, total, page, pageSize }` |
+| GET    | `/api/expenses`      | Bearer | query: `page, pageSize, categoryId, from, to` (dates included), `where`, `match` | `{ items, total, page, pageSize }` |
 | POST   | `/api/expenses`      | Bearer | `{ title, amount, categoryId, date, note? }` | 201 `expense` |
 | PUT    | `/api/expenses/:id`  | Bearer | `{ title, amount, categoryId, date, note? }` (all fields) | `expense`, 404 if not yours |
 | DELETE | `/api/expenses/:id`  | Bearer | — | 204, 404 if not yours |
@@ -104,7 +104,7 @@ src/
 | POST   | `/api/categories`     | Bearer | `{ name, icon, color }` | 201 `category`, 409 if the name is taken |
 | PUT    | `/api/categories/:id` | Bearer | `{ name, icon, color }` | `category`, 403 for built-ins |
 | DELETE | `/api/categories/:id` | Bearer | — | 204; its expenses move to `other`; 403 for built-ins |
-| GET    | `/api/analytics/summary` | Bearer | query: `from, to` (YYYY-MM-DD, both included) | totals, previous period, `byCategory` (each with `share` and `previousAmount`), `overTime` (per day ≤ 62 days, else per month, zero-filled), `byWeekday` |
+| GET    | `/api/analytics/summary` | Bearer | query: `from, to` (YYYY-MM-DD, both included), `where`, `match` | totals, previous period, `byCategory` (each with `share` and `previousAmount`), `overTime` (per day ≤ 62 days, else per month, zero-filled), `byWeekday` |
 | GET    | `/api/admin/users`            | Admin | query: `page, pageSize, search, role` | `{ items, total, page, pageSize }` |
 | GET    | `/api/admin/users/:id`        | Admin | —                 | `user`            |
 | PATCH  | `/api/admin/users/:id/role`   | Admin | `{ role }`        | `user`            |
@@ -114,6 +114,12 @@ src/
 `category` is `{ id, name, icon, color, isDefault, expenseCount }`. Built-in categories have readable ids (`food`, …, `other`)
 and `user_id` NULL; custom ones are UUIDs owned by one user;
 `date` is a calendar date `YYYY-MM-DD`, `amount` is stored as exact `DECIMAL(12,2)`. Expenses are always scoped to the signed-in user. Roles: `user` (default) and `admin`.
+
+**Conditions (`where`, `match`)** narrow both the expense list and the summary (previous period included), so a filtered
+dashboard and the list behind it agree. Each `where` is `field.operator.value`, repeatable, max 10; `match=all` (default) or `any`:
+`amount` eq/ne/gt/gte/lt/lte/between (`100,500`) · `category` in/nin (comma-separated ids) · `title` contains/ncontains/eq/ne ·
+`note` contains/ncontains/empty/nempty. Parsing and SQL live in `modules/expenses/expense.conditions.ts`; text matching is
+case-insensitive and `%`/`_` are literal. Bad conditions are a 422 saying what's wrong.
 
 **Admin access:** `requireRole(users, 'admin')` checks the role in the database on every request, so
 changes apply immediately. Admins can't demote or delete themselves, and there's always ≥ 1 admin.

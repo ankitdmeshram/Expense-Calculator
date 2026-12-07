@@ -8,4 +8,15 @@ export { ExpenseFormDialog } from './components/ExpenseFormDialog';
 export { useExpenses } from './hooks/useExpenses';
 export { expenseService } from './services/expenseService';
 export { expenseFiltersSearch } from './utils/expenseFilters';
+export { ConditionsBar } from './conditions/ConditionsBar';
+export { FilterButton } from './conditions/FilterButton';
+export {
+  NO_CONDITIONS,
+  conditionQuery,
+  matchesConditions,
+  readConditionSet,
+  writeConditionSet,
+  type Condition,
+  type ConditionSet,
+} from './conditions/conditions';
 export type { Expense, ExpenseFilters, ExpenseInput, ListExpensesParams } from './types/expense.types';
