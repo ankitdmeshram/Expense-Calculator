@@ -11,3 +11,10 @@ export const publicUserSchema = z
     createdAt: z.iso.datetime().meta({ example: '2026-12-06T10:30:00.000Z' }),
   })
   .meta({ id: 'User' });
+
+/** User as admins see it (mirrors AdminUser in user.types.ts). */
+export const adminUserSchema = publicUserSchema
+  .extend({
+    disabledAt: z.iso.datetime().nullable().meta({ description: 'Set while the account is disabled' }),
+  })
+  .meta({ id: 'AdminUser' });

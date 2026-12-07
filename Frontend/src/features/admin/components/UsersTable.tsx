@@ -12,7 +12,9 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
+import BlockOutlined from '@mui/icons-material/BlockOutlined';
 import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
+import LockOpenOutlined from '@mui/icons-material/LockOpenOutlined';
 import type { UserRole } from '@/features/auth';
 import { formatDate } from '@/shared/utils/formatDate';
 import type { AdminUser } from '../types/admin.types';
@@ -23,6 +25,7 @@ interface UsersTableProps {
   busyUserId: string | null;
   loading: boolean;
   onRoleChange: (user: AdminUser, role: UserRole) => void;
+  onToggleDisabled: (user: AdminUser) => void;
   onDelete: (user: AdminUser) => void;
 }
 
@@ -34,15 +37,16 @@ const initials = (name: string) =>
     .map((p) => p[0]!.toUpperCase())
     .join('');
 
-export function UsersTable({ users, currentUserId, busyUserId, loading, onRoleChange, onDelete }: UsersTableProps) {
+export function UsersTable({ users, currentUserId, busyUserId, loading, onRoleChange, onToggleDisabled, onDelete }: UsersTableProps) {
   return (
     <TableContainer>
-      <Table size="small" sx={{ minWidth: 640 }}>
+      <Table size="small" sx={{ minWidth: 760 }}>
         <TableHead>
           <TableRow>
             <TableCell>Name</TableCell>
             <TableCell>Email</TableCell>
             <TableCell>Role</TableCell>
+            <TableCell>Status</TableCell>
             <TableCell>Joined</TableCell>
             <TableCell align="right">Actions</TableCell>
           </TableRow>
@@ -50,7 +54,7 @@ export function UsersTable({ users, currentUserId, busyUserId, loading, onRoleCh
         <TableBody>
           {users.length === 0 && !loading && (
             <TableRow>
-              <TableCell colSpan={5} sx={{ py: 6, textAlign: 'center', color: 'text.secondary' }}>
+              <TableCell colSpan={6} sx={{ py: 6, textAlign: 'center', color: 'text.secondary' }}>
                 No users match these filters.
               </TableCell>
             </TableRow>
@@ -58,6 +62,14 @@ export function UsersTable({ users, currentUserId, busyUserId, loading, onRoleCh
           {users.map((user) => {
             const isSelf = user.id === currentUserId;
             const busy = busyUserId === user.id;
+            const disabled = !!user.disabledAt;
+            const toggleHint = isSelf
+              ? 'You can’t disable yourself'
+              : disabled
+                ? 'Enable account'
+                : user.role === 'admin'
+                  ? 'Remove the admin role before disabling'
+                  : 'Disable account (keeps their data)';
             return (
               <TableRow key={user.id} hover>
                 <TableCell>
@@ -81,7 +93,7 @@ export function UsersTable({ users, currentUserId, busyUserId, loading, onRoleCh
                     <Select
                       size="small"
                       value={user.role}
-                      disabled={busy}
+                      disabled={busy || (disabled && user.role !== 'admin')}
                       onChange={(e) => onRoleChange(user, e.target.value as UserRole)}
                       inputProps={{ 'aria-label': `Role for ${user.name}` }}
                       sx={{ minWidth: 110 }}
@@ -91,8 +103,28 @@ export function UsersTable({ users, currentUserId, busyUserId, loading, onRoleCh
                     </Select>
                   )}
                 </TableCell>
+                <TableCell>
+                  {user.disabledAt ? (
+                    <Tooltip title={`Disabled on ${formatDate(user.disabledAt)}`}>
+                      <Chip label="Disabled" color="warning" size="small" />
+                    </Tooltip>
+                  ) : (
+                    <Chip label="Active" color="success" size="small" variant="outlined" />
+                  )}
+                </TableCell>
                 <TableCell>{formatDate(user.createdAt)}</TableCell>
-                <TableCell align="right">
+                <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                  <Tooltip title={toggleHint}>
+                    <span>
+                      <IconButton
+                        disabled={isSelf || busy || (!disabled && user.role === 'admin')}
+                        onClick={() => onToggleDisabled(user)}
+                        aria-label={`${disabled ? 'Enable' : 'Disable'} ${user.name}`}
+                      >
+                        {disabled ? <LockOpenOutlined /> : <BlockOutlined />}
+                      </IconButton>
+                    </span>
+                  </Tooltip>
                   <Tooltip title={isSelf ? 'You can’t delete yourself' : 'Delete user'}>
                     {/* span keeps the tooltip working on a disabled button */}
                     <span>

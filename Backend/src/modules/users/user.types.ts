@@ -10,6 +10,8 @@ export interface UserEntity {
   email: string;
   passwordHash: string;
   role: UserRole;
+  /** Set when an admin disabled the account: it can't sign in and its tokens stop working. */
+  disabledAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -23,6 +25,14 @@ export interface PublicUser {
   createdAt: Date;
 }
 
+/** What admins see: the public user plus account status. */
+export interface AdminUser extends PublicUser {
+  disabledAt: Date | null;
+}
+
+export const USER_STATUSES = ['active', 'disabled'] as const;
+export type UserStatus = (typeof USER_STATUSES)[number];
+
 export interface CreateUserData {
   name: string;
   email: string;
@@ -32,6 +42,7 @@ export interface CreateUserData {
 export interface ListUsersParams extends PageParams {
   search?: string;
   role?: UserRole;
+  status?: UserStatus;
 }
 
 export const toPublicUser = ({ id, name, email, role, createdAt }: UserEntity): PublicUser => ({
@@ -41,3 +52,5 @@ export const toPublicUser = ({ id, name, email, role, createdAt }: UserEntity): 
   role,
   createdAt,
 });
+
+export const toAdminUser = (user: UserEntity): AdminUser => ({ ...toPublicUser(user), disabledAt: user.disabledAt });

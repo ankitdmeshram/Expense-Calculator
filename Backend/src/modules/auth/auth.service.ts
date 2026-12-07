@@ -35,6 +35,8 @@ export class AuthService {
     const user = await this.users.findByEmail(email);
     const valid = await this.passwords.verify(password, user?.passwordHash ?? (await this.dummyHash));
     if (!user || !valid) throw AppError.unauthorized('Invalid email or password');
+    // Only revealed after the right password, so it doesn't tell strangers the account exists.
+    if (user.disabledAt) throw AppError.forbidden('This account has been disabled. Contact an administrator.');
     return this.issue(user.id, toPublicUser(user));
   }
 

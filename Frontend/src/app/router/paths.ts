@@ -11,4 +11,5 @@ export const paths = {
   register: '/register',
   admin: '/admin',
   adminUsers: '/admin/users',
+  adminAuditLog: '/admin/audit-log',
 } as const;

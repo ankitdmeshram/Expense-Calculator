@@ -36,6 +36,7 @@ registry.registerPath({
   responses: {
     200: jsonResponse('Signed in', authResultSchema),
     401: errorResponse('Invalid email or password'),
+    403: errorResponse('Account disabled by an admin'),
     422: errorResponse('Validation failed'),
     429: rateLimited,
   },

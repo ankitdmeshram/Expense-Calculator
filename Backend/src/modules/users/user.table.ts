@@ -8,6 +8,7 @@ export interface UserRow {
   email: string;
   password_hash: string; // scrypt$N$r$p$salt$hash
   role: UserRole;
+  disabled_at: Date | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -17,7 +18,7 @@ declare module 'knex/types/tables.js' {
   interface Tables {
     users: Knex.CompositeTableType<
       UserRow,
-      Omit<UserRow, 'role' | 'created_at' | 'updated_at'> & Partial<Pick<UserRow, 'role'>>,
+      Omit<UserRow, 'role' | 'disabled_at' | 'created_at' | 'updated_at'> & Partial<Pick<UserRow, 'role' | 'disabled_at'>>,
       Partial<Omit<UserRow, 'id' | 'created_at' | 'updated_at'>>
     >;
   }

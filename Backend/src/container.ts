@@ -6,6 +6,9 @@ import { AccountController } from './modules/accounts/account.controller.js';
 import { KnexAccountRepository } from './modules/accounts/account.repository.js';
 import { AccountService } from './modules/accounts/account.service.js';
 import { AdminController } from './modules/admin/admin.controller.js';
+import { KnexAuditLog } from './modules/admin/audit.repository.js';
+import { KnexAdminStatsRepository } from './modules/admin/stats.repository.js';
+import { AdminStatsService } from './modules/admin/stats.service.js';
 import { AnalyticsController } from './modules/analytics/analytics.controller.js';
 import { KnexAnalyticsRepository } from './modules/analytics/analytics.repository.js';
 import { AnalyticsService } from './modules/analytics/analytics.service.js';
@@ -54,10 +57,12 @@ export function createContainer() {
   const accountRepository = new KnexAccountRepository(db);
   const transferRepository = new KnexTransferRepository(db);
   const incomeRepository = new KnexIncomeRepository(db);
+  const auditLog = new KnexAuditLog(db);
+  const adminStatsRepository = new KnexAdminStatsRepository(db);
 
   // Services
   const authService = new AuthService(userRepository, passwordService, tokenService);
-  const userService = new UserService(userRepository);
+  const userService = new UserService(userRepository, auditLog);
   const expenseService = new ExpenseService(expenseRepository, categoryRepository, accountRepository);
   const categoryService = new CategoryService(categoryRepository);
   const analyticsService = new AnalyticsService(analyticsRepository);
@@ -71,12 +76,13 @@ export function createContainer() {
   const accountService = new AccountService(accountRepository, loanRepository);
   const transferService = new TransferService(transferRepository, accountRepository);
   const incomeService = new IncomeService(incomeRepository, accountRepository);
+  const adminStatsService = new AdminStatsService(adminStatsRepository);
 
   // HTTP
-  const requireAuth = authenticate(tokenService);
-  const requireAdmin = requireRole(userRepository, 'admin');
+  const requireAuth = authenticate(tokenService, userRepository);
+  const requireAdmin = requireRole('admin');
   const authController = new AuthController(authService);
-  const adminController = new AdminController(userService);
+  const adminController = new AdminController(userService, auditLog, adminStatsService);
   const expenseController = new ExpenseController(expenseService);
   const categoryController = new CategoryController(categoryService);
   const analyticsController = new AnalyticsController(analyticsService);

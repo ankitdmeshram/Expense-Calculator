@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate } from 'react-router';
+import { createBrowserRouter } from 'react-router';
 import { GuestOnly, RequireAuth, RequireRole } from '@/features/auth';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { AuthLayout } from '@/layouts/AuthLayout';
@@ -53,10 +53,17 @@ export const router = createBrowserRouter([
           {
             element: <AdminLayout />,
             children: [
-              { index: true, element: <Navigate to={paths.adminUsers} replace /> },
+              {
+                index: true,
+                lazy: async () => ({ Component: (await import('@/pages/AdminDashboardPage')).default }),
+              },
               {
                 path: paths.adminUsers,
                 lazy: async () => ({ Component: (await import('@/pages/AdminUsersPage')).default }),
+              },
+              {
+                path: paths.adminAuditLog,
+                lazy: async () => ({ Component: (await import('@/pages/AdminAuditLogPage')).default }),
               },
             ],
           },
