@@ -1,0 +1,176 @@
+import { isDuplicateKeyError } from '../../db/errors.js';
+import { AppError } from '../../shared/errors/AppError.js';
+import type { LoanRepository } from '../loans/loan.repository.js';
+import { toPublicLoan } from '../loans/loan.service.js';
+import type { AccountRepository } from './account.repository.js';
+import type { AccountCreateDto, AccountDto, BalancesDto } from './account.schemas.js';
+import {
+  ACCOUNT_TYPES,
+  kindOf,
+  MAX_ACCOUNTS,
+  type AccountEntity,
+  type BalanceEntry,
+  type NetWorthSummary,
+  type PublicAccount,
+} from './account.types.js';
+import { historyDates, loanOwedOn, netWorthOn } from './netWorth.js';
+
+const round = (n: number) => Math.round(n * 100) / 100;
+const serverToday = () => new Date().toISOString().slice(0, 10);
+/** The user's today can be a day ahead of the server's (time zones): allow balances up to then. */
+const latestAllowed = () => new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+
+/** The account plus its latest two balances (`balances`: its own, newest first). */
+function toPublicAccount({ userId: _userId, ...account }: AccountEntity, balances: BalanceEntry[]): PublicAccount {
+  const [latest, previous] = balances;
+  return {
+    ...account,
+    kind: kindOf(account.type),
+    balance: latest?.balance ?? null,
+    balanceDate: latest?.asOf ?? null,
+    previousBalance: previous?.balance ?? null,
+    previousDate: previous?.asOf ?? null,
+    entries: balances.length,
+  };
+}
+
+/** Open accounts first, assets before liabilities, in the order of the type list, then by name; archived last. */
+const order = (a: PublicAccount, b: PublicAccount) =>
+  Number(!!a.archivedAt) - Number(!!b.archivedAt) ||
+  ACCOUNT_TYPES.indexOf(a.type) - ACCOUNT_TYPES.indexOf(b.type) ||
+  a.name.localeCompare(b.name);
+
+/** Account and net worth rules. Knows nothing about HTTP or Knex. */
+export class AccountService {
+  constructor(
+    private readonly accounts: AccountRepository,
+    private readonly loans: Pick<LoanRepository, 'list'>,
+  ) {}
+
+  async list(userId: string): Promise<PublicAccount[]> {
+    const [accounts, balances] = await Promise.all([this.accounts.list(userId), this.accounts.balances(userId)]);
+    return accounts
+      .map((a) =>
+        toPublicAccount(
+          a,
+          balances.filter((b) => b.accountId === a.id),
+        ),
+      )
+      .sort(order);
+  }
+
+  async create(userId: string, { balance, balanceDate, ...dto }: AccountCreateDto): Promise<PublicAccount> {
+    if ((await this.accounts.count(userId)) >= MAX_ACCOUNTS) {
+      throw AppError.conflict(`You can have at most ${MAX_ACCOUNTS} accounts. Delete ones you no longer need.`);
+    }
+    this.checkDate(balanceDate, 'balanceDate');
+    const account = await this.withDuplicateCheck(dto.name, () =>
+      this.accounts.create(userId, dto, { asOf: balanceDate, balance, note: null }),
+    );
+    return this.publicOf(userId, account);
+  }
+
+  async update(userId: string, id: string, dto: AccountDto): Promise<PublicAccount> {
+    const account = await this.withDuplicateCheck(dto.name, () => this.accounts.update(userId, id, dto));
+    if (!account) throw this.notFound();
+    return this.publicOf(userId, account);
+  }
+
+  /** Closed: it keeps its history, and stops counting from today. */
+  async archive(userId: string, id: string): Promise<PublicAccount> {
+    return this.setArchived(userId, id, new Date());
+  }
+
+  async restore(userId: string, id: string): Promise<PublicAccount> {
+    return this.setArchived(userId, id, null);
+  }
+
+  /** The account and every balance entered for it. */
+  async delete(userId: string, id: string): Promise<void> {
+    if (!(await this.accounts.delete(userId, id))) throw this.notFound();
+  }
+
+  /** Every balance entered for one account, newest first. */
+  async balances(userId: string, id: string): Promise<BalanceEntry[]> {
+    await this.find(userId, id);
+    return this.accounts.balances(userId, id);
+  }
+
+  /**
+   * Enters balances on one day (a balance already entered that day for the account is replaced). Only the
+   * user's open accounts. Returns every account, updated.
+   */
+  async saveBalances(userId: string, { asOf, entries }: BalancesDto): Promise<PublicAccount[]> {
+    this.checkDate(asOf, 'asOf');
+    const open = new Set((await this.accounts.list(userId)).filter((a) => !a.archivedAt).map((a) => a.id));
+    if (entries.some((e) => !open.has(e.accountId))) {
+      throw AppError.validation({ entries: ['An account was deleted or archived. Reload and try again.'] });
+    }
+    await this.accounts.saveBalances(entries.map((e) => ({ ...e, asOf, note: e.note ?? null })));
+    return this.list(userId);
+  }
+
+  /** An account keeps at least one balance (delete the account instead). */
+  async deleteBalance(userId: string, id: string, date: string): Promise<PublicAccount> {
+    const account = await this.find(userId, id);
+    const balances = await this.accounts.balances(userId, id);
+    if (!balances.some((b) => b.asOf === date)) throw AppError.notFound('No balance on that day');
+    if (balances.length === 1) {
+      throw AppError.conflict('This is its only balance. Enter another one first, or delete the account.');
+    }
+    await this.accounts.deleteBalance(userId, id, date);
+    return this.publicOf(userId, account);
+  }
+
+  /** Net worth today and at the end of each of the last `months` months (from the first balance on). */
+  async netWorth(userId: string, months: number, today = serverToday()): Promise<NetWorthSummary> {
+    const [accounts, balances, loanEntities] = await Promise.all([
+      this.accounts.list(userId),
+      this.accounts.balances(userId),
+      this.loans.list(userId),
+    ]);
+    const loans = loanEntities.map(toPublicLoan);
+    // Today: what each loan says is owed now. Earlier days: worked out from its schedule.
+    const loanOwed = (date: string) =>
+      round(
+        loans.reduce((sum, l) => sum + (date === today ? (l.completed ? 0 : l.outstanding) : loanOwedOn(l, date)), 0),
+      );
+    const counted = new Set(accounts.filter((a) => a.includeInNetWorth).map((a) => a.id));
+    const first = balances.filter((b) => counted.has(b.accountId)).at(-1)?.asOf ?? null;
+    const history = historyDates(today, months, first).map((date) => netWorthOn(date, accounts, balances, loanOwed));
+    return { ...history.at(-1)!, loans: loanOwed(today), history };
+  }
+
+  private async setArchived(userId: string, id: string, at: Date | null) {
+    if (!(await this.accounts.setArchived(userId, id, at))) throw this.notFound();
+    return this.publicOf(userId, (await this.accounts.findById(userId, id))!);
+  }
+
+  private async publicOf(userId: string, account: AccountEntity) {
+    return toPublicAccount(account, await this.accounts.balances(userId, account.id));
+  }
+
+  private async find(userId: string, id: string) {
+    const account = await this.accounts.findById(userId, id);
+    if (!account) throw this.notFound();
+    return account;
+  }
+
+  private checkDate(date: string, field: string) {
+    if (date > latestAllowed()) throw AppError.validation({ [field]: ['Can’t be in the future'] });
+  }
+
+  /** The unique index on (user, name) catches a name already in use. */
+  private async withDuplicateCheck<T>(name: string, write: () => Promise<T>): Promise<T> {
+    try {
+      return await write();
+    } catch (error) {
+      if (isDuplicateKeyError(error)) throw AppError.conflict(`You already have an account called “${name}”`);
+      throw error;
+    }
+  }
+
+  private notFound() {
+    return AppError.notFound('Account not found');
+  }
+}

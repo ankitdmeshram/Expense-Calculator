@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import type { Container } from '../container.js';
+import { createAccountRouter } from '../modules/accounts/account.routes.js';
 import { createAdminRouter } from '../modules/admin/admin.routes.js';
 import { createAnalyticsRouter } from '../modules/analytics/analytics.routes.js';
 import { createAuthRouter } from '../modules/auth/auth.routes.js';
@@ -20,6 +21,7 @@ export function createApiRouter(c: Container): Router {
   api.use('/analytics', createAnalyticsRouter(c.analyticsController, c.requireAuth));
   api.use('/subscriptions', createSubscriptionRouter(c.subscriptionController, c.requireAuth));
   api.use('/loans', createLoanRouter(c.loanController, c.requireAuth));
+  api.use('/accounts', createAccountRouter(c.accountController, c.requireAuth));
   api.use('/admin', createAdminRouter(c.adminController, c.requireAuth, c.requireAdmin));
 
   return api;

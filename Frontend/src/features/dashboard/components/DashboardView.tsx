@@ -15,6 +15,7 @@ import AccountBalanceWalletOutlined from '@mui/icons-material/AccountBalanceWall
 import CalendarTodayOutlined from '@mui/icons-material/CalendarTodayOutlined';
 import EmojiEventsOutlined from '@mui/icons-material/EmojiEventsOutlined';
 import ReceiptLongOutlined from '@mui/icons-material/ReceiptLongOutlined';
+import { NetWorthCard } from '@/features/accounts';
 import { useCategories } from '@/features/categories';
 import {
   ConditionsBar,
@@ -53,10 +54,12 @@ interface DashboardViewProps {
   expensesPath: string;
   subscriptionsPath: string;
   loansPath: string;
+  /** The Accounts page, for the net worth card. */
+  accountsPath: string;
 }
 
 /** Spending overview for a chosen period: headline numbers, charts and the latest expenses. */
-export function DashboardView({ expensesPath, subscriptionsPath, loansPath }: DashboardViewProps) {
+export function DashboardView({ expensesPath, subscriptionsPath, loansPath, accountsPath }: DashboardViewProps) {
   // The period lives in the URL (?period=last-month, or ?period=custom&from=…&to=…),
   // so it survives reloads and can be shared.
   const [searchParams, setSearchParams] = useSearchParams();
@@ -265,11 +268,15 @@ export function DashboardView({ expensesPath, subscriptionsPath, loansPath }: Da
           </ChartCard>
         </Grid>
 
-        <Grid size={{ xs: 12, md: 6, lg: 4 }}>
+        {/* Two by two: what's due and net worth, then spending by weekday and the latest expenses. */}
+        <Grid size={{ xs: 12, md: 6 }}>
           {/* Paying a bill or an EMI adds an expense, so everything here reloads. */}
           <UpcomingPaymentsCard subscriptionsPath={subscriptionsPath} loansPath={loansPath} onChanged={reload} />
         </Grid>
-        <Grid size={{ xs: 12, md: 6, lg: 4 }}>
+        <Grid size={{ xs: 12, md: 6 }}>
+          <NetWorthCard accountsPath={accountsPath} />
+        </Grid>
+        <Grid size={{ xs: 12, md: 6 }}>
           <ChartCard
             title="By day of the week"
             subtitle="Which days you spend the most"
@@ -280,7 +287,7 @@ export function DashboardView({ expensesPath, subscriptionsPath, loansPath }: Da
             {summary && <WeekdayChart summary={summary} height={chartHeight} />}
           </ChartCard>
         </Grid>
-        <Grid size={{ xs: 12, lg: 4 }}>
+        <Grid size={{ xs: 12, md: 6 }}>
           <RecentExpenses
             expensesPath={expensesPath}
             height={chartHeight}

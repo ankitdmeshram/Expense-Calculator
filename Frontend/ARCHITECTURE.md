@@ -26,8 +26,9 @@ src/
 │   │   └── index.ts      # PUBLIC API — the only file others may import
 │   ├── auth/             # login/register, session, route guards (+ schemas/, context/)
 │   ├── admin/            # admin-only user management (UsersManager, adminService)
-│   ├── dashboard/        # DashboardView: stat cards + ECharts charts, analyticsService. Cards, bars, categories link to the filtered Expenses list; recent rows open the edit dialog; UpcomingPaymentsCard merges subscription bills and loan EMIs
+│   ├── dashboard/        # DashboardView: stat cards + ECharts charts, analyticsService. Cards, bars, categories link to the filtered Expenses list; recent rows open the edit dialog; UpcomingPaymentsCard merges subscription bills and loan EMIs; NetWorthCard comes from accounts
 │   ├── subscriptions/    # SubscriptionsView, useBillActions (pay/skip/undo + Undo snackbar), subscriptionService
+│   ├── accounts/         # AccountsView (net worth, trend, what you own/owe incl. loans), UpdateBalancesDialog (all balances on one date), AccountHistoryDialog, NetWorthCard (dashboard)
 │   ├── loans/            # LoansView, LoanFormDialog (live EMI + preview), LoanScheduleDialog, useEmiActions, amortization (copy of the backend's)
 │   ├── categories/       # CategoriesView, CategoryFormDialog, CategoryChip/Avatar/Icon, categoryService (HTTP + mock)
 │   ├── expenses/         # ExpensesView (category + period filters, kept in the URL: ?category=&from=&to=; build links with expenseFiltersSearch), ExpenseFormDialog (add/edit), DeleteExpenseDialog, expenseService

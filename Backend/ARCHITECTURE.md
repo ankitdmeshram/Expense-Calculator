@@ -119,6 +119,15 @@ src/
 | DELETE | `/api/loans/:id`              | Bearer | — | 204; its paid expenses stay |
 | POST   | `/api/loans/:id/pay`          | Bearer | `{ amount, paidOn, note? }` | 201 `{ loan, expense }`; 409 if repaid or already paid |
 | POST   | `/api/loans/:id/undo`         | Bearer | — | `{ loan, removedExpense }`; 409 if nothing to undo |
+| GET    | `/api/accounts`               | Bearer | — | all yours with `kind`, latest `balance`/`balanceDate` and the one before; open (assets, then liabilities), archived last |
+| POST   | `/api/accounts`               | Bearer | `{ name, type, institution?, includeInNetWorth?, note?, balance, balanceDate }` | 201 `account`; 409 if the name is taken |
+| GET    | `/api/accounts/net-worth`     | Bearer | `?months=12&today=YYYY-MM-DD` | `{ date, assets, liabilities, netWorth, loans, history[] }` (month ends, last = today) |
+| POST   | `/api/accounts/balances`      | Bearer | `{ asOf, entries: [{ accountId, balance, note? }] }` | every account; replaces a balance already entered that day |
+| PUT    | `/api/accounts/:id`           | Bearer | `{ name, type, institution?, includeInNetWorth?, note? }` | `account` |
+| DELETE | `/api/accounts/:id`           | Bearer | — | 204; its balances go too |
+| POST   | `/api/accounts/:id/archive`   | Bearer | — | `account`; stops counting from today, keeps history (`/restore` undoes) |
+| GET    | `/api/accounts/:id/balances`  | Bearer | — | its balances, newest first |
+| DELETE | `/api/accounts/:id/balances/:date` | Bearer | — | `account`; 409 for its only balance |
 | GET    | `/api/admin/users`            | Admin | query: `page, pageSize, search, role` | `{ items, total, page, pageSize }` |
 | GET    | `/api/admin/users/:id`        | Admin | —                 | `user`            |
 | PATCH  | `/api/admin/users/:id/role`   | Admin | `{ role }`        | `user`            |
@@ -149,6 +158,14 @@ schedule and form preview). `next_due_date` works like a subscription's: EMIs be
 transaction, linked by `expenses.loan_id` + `due_date` (unique). A loan is repaid once the pointer passes the last EMI.
 Optional `disbursed_amount` is the part of the sanctioned `principal` paid out so far; when set, the schedule, EMI and
 interest are worked out on it (`amountLent`), and `undisbursed` = principal − disbursed.
+
+**Accounts** (`modules/accounts/`): what the user owns (bank, cash, wallet, deposits, retirement, investments, gold,
+property, money lent) and owes (credit cards, money borrowed). Balances are **snapshots**, not a ledger:
+`account_balances` keeps one balance per account per day, and the latest is the current one. A liability stores what
+is owed as a positive number; its type says which side it is on. Net worth (`netWorth.ts`) on any day = latest
+balance on or before it of every counted account (not archived by then) − liabilities − what is owed on loans. Loans
+come from the loans module: today their `outstanding`, earlier days estimated from the schedule (EMIs due by then,
+never more than are paid now).
 
 **Admin access:** `requireRole(users, 'admin')` checks the role in the database on every request, so
 changes apply immediately. Admins can't demote or delete themselves, and there's always ≥ 1 admin.

@@ -2,6 +2,9 @@ import { env } from './config/env.js';
 import { db as knexDb } from './db/knex.js';
 import { authenticate } from './middlewares/authenticate.js';
 import { requireRole } from './middlewares/requireRole.js';
+import { AccountController } from './modules/accounts/account.controller.js';
+import { KnexAccountRepository } from './modules/accounts/account.repository.js';
+import { AccountService } from './modules/accounts/account.service.js';
 import { AdminController } from './modules/admin/admin.controller.js';
 import { AnalyticsController } from './modules/analytics/analytics.controller.js';
 import { KnexAnalyticsRepository } from './modules/analytics/analytics.repository.js';
@@ -42,6 +45,7 @@ export function createContainer() {
   const analyticsRepository = new KnexAnalyticsRepository(db);
   const subscriptionRepository = new KnexSubscriptionRepository(db);
   const loanRepository = new KnexLoanRepository(db);
+  const accountRepository = new KnexAccountRepository(db);
 
   // Services
   const authService = new AuthService(userRepository, passwordService, tokenService);
@@ -51,6 +55,7 @@ export function createContainer() {
   const analyticsService = new AnalyticsService(analyticsRepository);
   const subscriptionService = new SubscriptionService(subscriptionRepository, categoryRepository, expenseRepository);
   const loanService = new LoanService(loanRepository, categoryRepository, expenseRepository);
+  const accountService = new AccountService(accountRepository, loanRepository);
 
   // HTTP
   const requireAuth = authenticate(tokenService);
@@ -62,6 +67,7 @@ export function createContainer() {
   const analyticsController = new AnalyticsController(analyticsService);
   const subscriptionController = new SubscriptionController(subscriptionService);
   const loanController = new LoanController(loanService);
+  const accountController = new AccountController(accountService);
 
   return {
     db,
@@ -74,6 +80,7 @@ export function createContainer() {
     analyticsController,
     subscriptionController,
     loanController,
+    accountController,
   };
 }
 
