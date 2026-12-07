@@ -52,7 +52,7 @@ export function UserMenu() {
           </Typography>
         </Box>
         <Divider />
-        {/* Same link as the top-bar Admin button; admins only. */}
+        {/* Into (or out of) the admin area; admins only. */}
         {admin && (
           <MenuItem component={Link} to={admin.to} onClick={() => setAnchorEl(null)}>
             <ListItemIcon>

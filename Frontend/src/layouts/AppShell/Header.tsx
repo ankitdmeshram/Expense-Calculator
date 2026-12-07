@@ -9,7 +9,6 @@ import MenuIcon from '@mui/icons-material/Menu';
 import DarkModeOutlined from '@mui/icons-material/DarkModeOutlined';
 import LightModeOutlined from '@mui/icons-material/LightModeOutlined';
 import { SIDEBAR_WIDTH } from '@/shared/constants/app';
-import { AdminButton } from './AdminButton';
 import { UserMenu } from './UserMenu';
 
 interface HeaderProps {
@@ -41,7 +40,6 @@ export function Header({ onMenuClick, badge }: HeaderProps) {
         </IconButton>
         {badge && <Chip label={badge} size="small" color="secondary" />}
         <Box sx={{ flexGrow: 1 }} />
-        <AdminButton />
         <Tooltip title={isDark ? 'Light mode' : 'Dark mode'}>
           <IconButton onClick={() => setMode(isDark ? 'light' : 'dark')} aria-label="Toggle color mode">
             {isDark ? <LightModeOutlined /> : <DarkModeOutlined />}
