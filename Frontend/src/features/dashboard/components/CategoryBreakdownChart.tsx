@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router';
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
-import Grid from '@mui/material/Grid';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { CategoryAvatar } from '@/features/categories';
@@ -55,7 +54,11 @@ export function CategoryBreakdownChart({ summary, height, categoryLink }: Catego
           label: { show: false },
           itemStyle: { borderColor: theme.paper, borderWidth: 2, borderRadius: 4 },
           emphasis: { scaleSize: 4 },
-          data: byCategory.map((c) => ({ name: c.category.name, value: c.amount, itemStyle: { color: c.category.color } })),
+          data: byCategory.map((c) => ({
+            name: c.category.name,
+            value: c.amount,
+            itemStyle: { color: c.category.color },
+          })),
         },
       ],
     }),
@@ -67,8 +70,18 @@ export function CategoryBreakdownChart({ summary, height, categoryLink }: Catego
   const restAmount = rest.reduce((sum, c) => sum + c.amount, 0);
 
   return (
-    <Grid container spacing={2} sx={{ alignItems: 'center' }}>
-      <Grid size={{ xs: 12, sm: 5 }}>
+    // Laid out by the card's own width, not the screen's: on desktop the card is narrow (5 of 12 columns), so the
+    // list goes under the donut there and beside it only when the card has room for names and amounts.
+    <Box sx={{ containerType: 'inline-size' }}>
+      <Box
+        sx={{
+          display: 'grid',
+          gap: 2,
+          alignItems: 'center',
+          gridTemplateColumns: 'minmax(0, 1fr)',
+          '@container (min-width: 560px)': { gridTemplateColumns: 'minmax(0, 5fr) minmax(0, 7fr)' },
+        }}
+      >
         <EChart
           option={option}
           height={height}
@@ -81,9 +94,7 @@ export function CategoryBreakdownChart({ summary, height, categoryLink }: Catego
             })
           }
         />
-      </Grid>
-      <Grid size={{ xs: 12, sm: 7 }}>
-        <Stack spacing={0.5}>
+        <Stack spacing={0.5} sx={{ minWidth: 0 }}>
           {listed.map((c) => {
             const row = (
               <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
@@ -101,7 +112,11 @@ export function CategoryBreakdownChart({ summary, height, categoryLink }: Catego
                     <Box sx={{ width: `${c.share * 100}%`, height: '100%', bgcolor: c.category.color }} />
                   </Box>
                 </Box>
-                <Typography variant="caption" color="text.secondary" sx={{ width: 36, textAlign: 'right' }}>
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  sx={{ width: 36, flexShrink: 0, textAlign: 'right' }}
+                >
                   {formatShare(c.share)}
                 </Typography>
               </Stack>
@@ -129,7 +144,7 @@ export function CategoryBreakdownChart({ summary, height, categoryLink }: Catego
             </Typography>
           )}
         </Stack>
-      </Grid>
-    </Grid>
+      </Box>
+    </Box>
   );
 }

@@ -79,6 +79,8 @@ export function EChart({ option, height = 300, ariaLabel, onSelect, sx }: EChart
         ...rest,
         // Themed tooltip look, plus whatever the chart sets (trigger, formatter, …).
         tooltip: {
+          // On the page, not inside the chart: a card's overflow: hidden would clip it near the card's edges.
+          appendTo: 'body',
           backgroundColor: theme.paper,
           borderColor: theme.divider,
           textStyle: { color: theme.text, fontFamily: theme.fontFamily },
