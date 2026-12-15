@@ -113,6 +113,14 @@ src/
 | POST   | `/api/subscriptions/:id/pay`  | Bearer | `{ amount, paidOn, accountId?, note? }` (left out: its own account if still open; null: not tracked) | 201 `{ subscription, expense }`; 409 if not active or already handled |
 | POST   | `/api/subscriptions/:id/skip` | Bearer | — | `subscription` (next bill, no expense) |
 | POST   | `/api/subscriptions/:id/undo` | Bearer | — | `{ subscription, removedExpense }`; 409 if nothing to undo |
+| GET    | `/api/bills`                  | Bearer | — | all yours: active (soonest first), paused, stopped; with `paidCount`, `totalPaid`, `lastPaidAmount`, `lastPaidOn`, `averagePaid`, `estimatedAmount`, `monthlyEstimate` |
+| POST   | `/api/bills`                  | Bearer | `{ name, expectedAmount?, categoryId, intervalMonths, nextDueDate, accountId?, note? }` (amount varies: `expectedAmount` is only an estimate) | 201 `bill` |
+| PUT    | `/api/bills/:id`              | Bearer | same as POST (all fields) | `bill`; a new `nextDueDate`/interval restarts the schedule |
+| PATCH  | `/api/bills/:id/status`       | Bearer | `{ status: active \| paused \| stopped }` | `bill` |
+| DELETE | `/api/bills/:id`              | Bearer | — | 204; its paid expenses stay |
+| POST   | `/api/bills/:id/pay`          | Bearer | `{ amount, paidOn, accountId?, note? }` (`amount`: what this bill came to) | 201 `{ bill, expense }`; 409 if not active or already handled |
+| POST   | `/api/bills/:id/skip`         | Bearer | — | `bill` (next bill, no expense) |
+| POST   | `/api/bills/:id/undo`         | Bearer | — | `{ bill, removedExpense }`; 409 if nothing to undo |
 | GET    | `/api/loans`                  | Bearer | — | all yours: being repaid (soonest EMI first), then repaid; with `outstanding`, `instalmentsPaid`, `nextAmount`, `endDate`, interest totals |
 | POST   | `/api/loans`                  | Bearer | `{ name, type, kind?, principal, disbursedAmount?, annualRate, tenureMonths, interestOnlyMonths?, openingOutstanding?, emi?, categoryId, firstEmiDate, instalmentsPaid?, accountId?, note? }` | 201 `loan`; no `emi` = calculated; 422 if the EMI can't repay it in the tenure. `kind: 'flexi'`: `principal` is the limit (see below) |
 | PUT    | `/api/loans/:id`              | Bearer | same as POST (all fields) | `loan`; moving the next EMI restarts undo history there; `emi` → `flexi` allowed, not back (422) |

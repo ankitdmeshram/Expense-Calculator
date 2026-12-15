@@ -4,6 +4,7 @@ import { createAccountRouter } from '../modules/accounts/account.routes.js';
 import { createAdminRouter } from '../modules/admin/admin.routes.js';
 import { createAnalyticsRouter } from '../modules/analytics/analytics.routes.js';
 import { createAuthRouter } from '../modules/auth/auth.routes.js';
+import { createBillRouter } from '../modules/bills/bill.routes.js';
 import { createCategoryRouter } from '../modules/categories/category.routes.js';
 import { createExpenseRouter } from '../modules/expenses/expense.routes.js';
 import { createHealthRouter } from '../modules/health/health.routes.js';
@@ -22,6 +23,7 @@ export function createApiRouter(c: Container): Router {
   api.use('/categories', createCategoryRouter(c.categoryController, c.requireAuth));
   api.use('/analytics', createAnalyticsRouter(c.analyticsController, c.requireAuth));
   api.use('/subscriptions', createSubscriptionRouter(c.subscriptionController, c.requireAuth));
+  api.use('/bills', createBillRouter(c.billController, c.requireAuth));
   api.use('/loans', createLoanRouter(c.loanController, c.requireAuth));
   api.use('/accounts', createAccountRouter(c.accountController, c.requireAuth));
   api.use('/transfers', createTransferRouter(c.transferController, c.requireAuth));

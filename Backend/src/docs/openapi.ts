@@ -8,6 +8,7 @@ import '../modules/expenses/expense.docs.js';
 import '../modules/categories/category.docs.js';
 import '../modules/analytics/analytics.docs.js';
 import '../modules/subscriptions/subscription.docs.js';
+import '../modules/bills/bill.docs.js';
 import '../modules/loans/loan.docs.js';
 import '../modules/accounts/account.docs.js';
 import '../modules/transfers/transfer.docs.js';

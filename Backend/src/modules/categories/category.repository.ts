@@ -103,6 +103,7 @@ export class KnexCategoryRepository implements CategoryRepository {
       await trx('expenses').where({ user_id: userId, category_id: id }).update({ category_id: fallbackId });
       await trx('subscriptions').where({ user_id: userId, category_id: id }).update({ category_id: fallbackId });
       await trx('loans').where({ user_id: userId, category_id: id }).update({ category_id: fallbackId });
+      await trx('bills').where({ user_id: userId, category_id: id }).update({ category_id: fallbackId });
       const deleted = await trx('categories').where({ id, user_id: userId }).delete();
       return deleted > 0;
     });

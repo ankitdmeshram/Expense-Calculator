@@ -25,7 +25,7 @@ import {
 } from '../schemas/subscription.schemas';
 import { subscriptionService } from '../services/subscriptionService';
 import type { Subscription } from '../types/subscription.types';
-import { INTERVAL_OPTIONS, intervalLabel } from '../utils/billing';
+import { INTERVAL_OPTIONS, intervalLabel } from '@/shared/utils/intervals';
 
 /** Built-in "Subscriptions" category: the default for new ones. */
 const DEFAULT_CATEGORY_ID = 'subscriptions';

@@ -12,12 +12,13 @@ export interface ExpenseRow {
   account_id: string | null; // the account that paid it, if given
   subscription_id: string | null; // set when this expense paid a subscription bill
   loan_id: string | null; // set when this expense paid a loan EMI
+  bill_id: string | null; // set when this expense paid a bill
   due_date: Date | null; // …and which bill or EMI (its due date)
   created_at: Date;
   updated_at: Date;
 }
 
-type Link = 'subscription_id' | 'loan_id' | 'due_date';
+type Link = 'subscription_id' | 'loan_id' | 'bill_id' | 'due_date';
 
 declare module 'knex/types/tables.js' {
   interface Tables {
@@ -29,6 +30,7 @@ declare module 'knex/types/tables.js' {
         account_id?: string | null;
         subscription_id?: string | null;
         loan_id?: string | null;
+        bill_id?: string | null;
         due_date?: string | null;
       },
       // The link is set once, when a bill is paid; editing the expense never changes it.

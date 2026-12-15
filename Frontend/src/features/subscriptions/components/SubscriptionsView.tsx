@@ -30,7 +30,7 @@ import { useSubscriptions } from '../hooks/useSubscriptions';
 import { subscriptionService } from '../services/subscriptionService';
 import type { Subscription } from '../types/subscription.types';
 import { dueInfo, relativeDue } from '@/shared/utils/dueDates';
-import { intervalLabel, perInterval } from '../utils/billing';
+import { intervalLabel, perInterval } from '@/shared/utils/intervals';
 import { DeleteSubscriptionDialog } from './DeleteSubscriptionDialog';
 import { SubscriptionFormDialog } from './SubscriptionFormDialog';
 import { SubscriptionMenu } from './SubscriptionMenu';

@@ -13,6 +13,9 @@ import { AnalyticsController } from './modules/analytics/analytics.controller.js
 import { KnexAnalyticsRepository } from './modules/analytics/analytics.repository.js';
 import { AnalyticsService } from './modules/analytics/analytics.service.js';
 import { AuthController } from './modules/auth/auth.controller.js';
+import { BillController } from './modules/bills/bill.controller.js';
+import { KnexBillRepository } from './modules/bills/bill.repository.js';
+import { BillService } from './modules/bills/bill.service.js';
 import { CategoryController } from './modules/categories/category.controller.js';
 import { KnexCategoryRepository } from './modules/categories/category.repository.js';
 import { CategoryService } from './modules/categories/category.service.js';
@@ -54,6 +57,7 @@ export function createContainer() {
   const analyticsRepository = new KnexAnalyticsRepository(db);
   const subscriptionRepository = new KnexSubscriptionRepository(db);
   const loanRepository = new KnexLoanRepository(db);
+  const billRepository = new KnexBillRepository(db);
   const accountRepository = new KnexAccountRepository(db);
   const transferRepository = new KnexTransferRepository(db);
   const incomeRepository = new KnexIncomeRepository(db);
@@ -72,6 +76,7 @@ export function createContainer() {
     expenseRepository,
     accountRepository,
   );
+  const billService = new BillService(billRepository, categoryRepository, expenseRepository, accountRepository);
   const loanService = new LoanService(loanRepository, categoryRepository, expenseRepository, accountRepository);
   const accountService = new AccountService(accountRepository, loanRepository);
   const transferService = new TransferService(transferRepository, accountRepository);
@@ -88,6 +93,7 @@ export function createContainer() {
   const analyticsController = new AnalyticsController(analyticsService);
   const subscriptionController = new SubscriptionController(subscriptionService);
   const loanController = new LoanController(loanService);
+  const billController = new BillController(billService);
   const accountController = new AccountController(accountService);
   const transferController = new TransferController(transferService);
   const incomeController = new IncomeController(incomeService);
@@ -103,6 +109,7 @@ export function createContainer() {
     analyticsController,
     subscriptionController,
     loanController,
+    billController,
     accountController,
     transferController,
     incomeController,

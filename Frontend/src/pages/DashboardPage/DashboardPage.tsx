@@ -7,6 +7,7 @@ export default function DashboardPage() {
       expensesPath={paths.expenses}
       incomePath={paths.income}
       subscriptionsPath={paths.subscriptions}
+      billsPath={paths.bills}
       loansPath={paths.loans}
       accountsPath={paths.accounts}
     />

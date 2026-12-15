@@ -1,4 +1,4 @@
-/** How often it bills, in the form's menu and on the page. */
+/** How often something recurring is due (subscriptions, bills), in the forms' menus and on the pages. */
 export const INTERVAL_OPTIONS = [
   { months: 1, label: 'Monthly' },
   { months: 2, label: 'Every 2 months' },

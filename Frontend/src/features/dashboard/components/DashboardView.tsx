@@ -54,6 +54,7 @@ interface DashboardViewProps {
   /** Where "View all" / "Add expense" go (routes belong to the app, not this feature). */
   expensesPath: string;
   subscriptionsPath: string;
+  billsPath: string;
   loansPath: string;
   /** The Accounts page, for the net worth card. */
   accountsPath: string;
@@ -66,6 +67,7 @@ export function DashboardView({
   expensesPath,
   incomePath,
   subscriptionsPath,
+  billsPath,
   loansPath,
   accountsPath,
 }: DashboardViewProps) {
@@ -295,6 +297,7 @@ export function DashboardView({
           {/* Paying a bill or an EMI adds an expense, so everything here reloads. */}
           <UpcomingPaymentsCard
             subscriptionsPath={subscriptionsPath}
+            billsPath={billsPath}
             loansPath={loansPath}
             onChanged={reload}
             accountOptions={accountOptions}
